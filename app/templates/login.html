@@ -341,9 +341,31 @@
             overflow: hidden;
             user-select: none;
             -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: none;
+            cursor: pointer;
             display: flex;
             align-items: center;
             box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .slider-track.holding {
+            border-color: rgba(16, 185, 129, 0.75);
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.3), inset 0 2px 6px rgba(0, 0, 0, 0.6);
+        }
+
+        .slider-track.error-shake {
+            border-color: rgba(239, 68, 68, 0.85) !important;
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
+            animation: captchaShake 0.35s ease;
+        }
+
+        @keyframes captchaShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
         }
 
         .slider-fill {
@@ -563,24 +585,24 @@
                             </button>
                         </div>
 
-                        <!-- Interactive Anti-Bot Slider Verification -->
+                        <!-- Interactive Anti-Bot Press & Hold Verification -->
                         <div class="slider-captcha-wrapper mb-3">
                             <div class="d-flex justify-content-between align-items-center mb-1 px-1">
                                 <label class="text-white-50 small mb-0" style="font-size: 11px;">
                                     <i class="fa-solid fa-shield-halved text-warning me-1"></i> Security Verification
                                 </label>
                                 <span class="text-white-50 small" id="sliderStatusLabel" style="font-size: 11px;">
-                                    <i class="fa-solid fa-lock me-1"></i> Slide to unlock
+                                    <i class="fa-solid fa-lock me-1"></i> Hold to verify
                                 </span>
                             </div>
                             
                             <div class="slider-track" id="sliderTrack">
                                 <div class="slider-fill" id="sliderFill"></div>
                                 <span class="slider-label" id="sliderLabel">
-                                    <i class="fa-solid fa-angles-right me-1 text-warning"></i> Slide right to verify
+                                    <i class="fa-solid fa-hand-pointer me-1 text-warning"></i> Press &amp; Hold to verify
                                 </span>
                                 <div class="slider-thumb" id="sliderThumb">
-                                    <i class="fa-solid fa-arrow-right" id="sliderThumbIcon"></i>
+                                    <i class="fa-solid fa-fingerprint" id="sliderThumbIcon"></i>
                                 </div>
                             </div>
                             <input type="hidden" name="slider_token" id="sliderTokenInput" value="">
@@ -677,8 +699,10 @@
     }
 
     let isVerified = false;
-    let isDragging = false;
-    let startX = 0;
+    let isHolding = false;
+    let holdStartTime = 0;
+    let holdRafId = null;
+    const HOLD_DURATION_MS = 1300;
     const challengeToken = "{{ slider_token }}";
 
     const track = document.getElementById('sliderTrack');
@@ -692,7 +716,11 @@
     function completeVerification() {
         if (isVerified) return;
         isVerified = true;
-        isDragging = false;
+        isHolding = false;
+        if (holdRafId) {
+            cancelAnimationFrame(holdRafId);
+            holdRafId = null;
+        }
         const maxDrag = Math.max(10, (track ? track.offsetWidth - thumb.offsetWidth - 4 : 240));
         if (thumb) {
             thumb.style.transition = 'all 0.25s ease';
@@ -703,6 +731,7 @@
             fill.style.width = '100%';
         }
         if (track) {
+            track.classList.remove('holding', 'error-shake');
             track.classList.add('verified');
         }
         if (thumbIcon) {
@@ -719,109 +748,94 @@
         }
     }
 
-    function startSliderDrag(e) {
-        if (isVerified) return;
-        isDragging = true;
-        startX = (e.type.includes('touch')) ? e.touches[0].clientX : e.clientX;
-        document.addEventListener('mousemove', onSliderDrag);
-        document.addEventListener('mouseup', endSliderDrag);
-        document.addEventListener('touchmove', onSliderDrag, { passive: false });
-        document.addEventListener('touchend', endSliderDrag);
+    function updateHoldProgress(now) {
+        if (!isHolding || isVerified) return;
+        const elapsed = now - holdStartTime;
+        const progress = Math.min(1, elapsed / HOLD_DURATION_MS);
+        const pct = Math.round(progress * 100);
+        const maxDrag = Math.max(10, (track ? track.offsetWidth - thumb.offsetWidth - 6 : 240));
+
+        if (thumb) {
+            thumb.style.transition = 'none';
+            thumb.style.left = (3 + progress * (maxDrag - 3)) + 'px';
+        }
+        if (fill) {
+            fill.style.transition = 'none';
+            fill.style.width = pct + '%';
+            fill.style.background = `linear-gradient(90deg, rgba(245, 158, 11, 0.35), rgba(16, 185, 129, ${0.4 + 0.45 * progress}))`;
+        }
+        if (label) {
+            label.innerHTML = `<span class="text-white fw-bold"><i class="fa-solid fa-spinner fa-spin me-1 text-warning"></i> Hold... ${pct}%</span>`;
+        }
+        if (statusLabel) {
+            statusLabel.innerHTML = `<span class="text-warning fw-bold">${pct}%</span>`;
+        }
+
+        if (progress >= 1) {
+            completeVerification();
+        } else {
+            holdRafId = requestAnimationFrame(updateHoldProgress);
+        }
     }
 
-    function onSliderDrag(e) {
-        if (!isDragging || isVerified) return;
+    function startHold(e) {
+        if (isVerified || isHolding) return;
         if (e.cancelable) e.preventDefault();
-        const clientX = (e.type.includes('touch')) ? e.touches[0].clientX : e.clientX;
-        const maxDrag = Math.max(10, track.offsetWidth - thumb.offsetWidth - 6);
-        let newLeft = clientX - startX + 3;
-        if (newLeft < 3) newLeft = 3;
-        if (newLeft > maxDrag) newLeft = maxDrag;
-
-        thumb.style.left = newLeft + 'px';
-        fill.style.width = (newLeft + (thumb.offsetWidth / 2)) + 'px';
-
-        // Auto-complete if dragged past 35% of the track
-        if (newLeft >= (maxDrag * 0.35)) {
-            completeVerification();
+        isHolding = true;
+        holdStartTime = performance.now();
+        if (track) {
+            track.classList.remove('error-shake');
+            track.classList.add('holding');
         }
+        holdRafId = requestAnimationFrame(updateHoldProgress);
     }
 
-    function endSliderDrag() {
-        if (!isDragging) return;
-        isDragging = false;
-        document.removeEventListener('mousemove', onSliderDrag);
-        document.removeEventListener('mouseup', endSliderDrag);
-        document.removeEventListener('touchmove', onSliderDrag);
-        document.removeEventListener('touchend', endSliderDrag);
-
+    function cancelHold() {
+        if (!isHolding) return;
+        isHolding = false;
+        if (holdRafId) {
+            cancelAnimationFrame(holdRafId);
+            holdRafId = null;
+        }
         if (!isVerified) {
-            const currentLeft = parseFloat(thumb.style.left || 3);
-            const maxDrag = Math.max(10, track.offsetWidth - thumb.offsetWidth - 6);
-            if (currentLeft >= (maxDrag * 0.25)) {
-                completeVerification();
-            } else {
+            if (track) track.classList.remove('holding');
+            if (thumb) {
                 thumb.style.transition = 'left 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
-                fill.style.transition = 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
                 thumb.style.left = '3px';
-                fill.style.width = '0px';
+            }
+            if (fill) {
+                fill.style.transition = 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+                fill.style.width = '0%';
+            }
+            if (label) {
+                label.innerHTML = '<span class="text-warning fw-semibold"><i class="fa-solid fa-hand-pointer me-1"></i> Keep holding until green!</span>';
                 setTimeout(() => {
-                    thumb.style.transition = '';
-                    fill.style.transition = '';
-                }, 300);
+                    if (!isVerified && !isHolding) {
+                        label.innerHTML = '<i class="fa-solid fa-hand-pointer me-1 text-warning"></i> Press &amp; Hold to verify';
+                    }
+                }, 1200);
+            }
+            if (statusLabel) {
+                statusLabel.innerHTML = '<i class="fa-solid fa-lock me-1"></i> Hold to verify';
             }
         }
     }
 
-    if (thumb) {
-        thumb.addEventListener('mousedown', startSliderDrag);
-        thumb.addEventListener('touchstart', startSliderDrag, { passive: false });
-        thumb.addEventListener('click', function(e) {
-            e.stopPropagation();
-            completeVerification();
-        });
-        thumb.addEventListener('touchend', function(e) {
-            completeVerification();
-        });
-    }
-
-    // Click or tap anywhere on track to instantly complete verification
     if (track) {
-        track.style.cursor = 'pointer';
-        track.addEventListener('click', function(e) {
-            if (!isVerified) {
-                completeVerification();
-            }
-        });
-        track.addEventListener('touchend', function(e) {
-            if (!isVerified) {
-                completeVerification();
-            }
-        });
+        track.addEventListener('mousedown', startHold);
+        track.addEventListener('touchstart', startHold, { passive: false });
+        track.addEventListener('contextmenu', function(e) { e.preventDefault(); });
     }
-
-    // Auto-verify when user enters credentials on mobile
-    const loginUserEl = document.getElementById("login_user");
-    const loginPassEl = document.getElementById("pass_field");
-    if (loginUserEl) {
-        loginUserEl.addEventListener('input', function() {
-            if (!isVerified && loginUserEl.value.length >= 2) {
-                completeVerification();
-            }
-        });
-    }
-    if (loginPassEl) {
-        loginPassEl.addEventListener('input', function() {
-            if (!isVerified && loginPassEl.value.length >= 2) {
-                completeVerification();
-            }
-        });
+    window.addEventListener('mouseup', cancelHold);
+    window.addEventListener('touchend', cancelHold);
+    window.addEventListener('touchcancel', cancelHold);
+    if (track) {
+        track.addEventListener('mouseleave', cancelHold);
     }
 
     function autofillLogin(user, pass) {
         document.getElementById("login_user").value = user;
         document.getElementById("pass_field").value = pass;
-        completeVerification();
     }
 
     const loginForm = document.querySelector('form[action*="login"]');
@@ -829,10 +843,17 @@
         loginForm.addEventListener('submit', function(e) {
             if (!isVerified || !tokenInput.value) {
                 e.preventDefault();
-                completeVerification();
-                setTimeout(() => {
-                    loginForm.submit();
-                }, 220);
+                if (track) {
+                    track.classList.remove('error-shake');
+                    void track.offsetWidth;
+                    track.classList.add('error-shake');
+                }
+                if (label) {
+                    label.innerHTML = '<span class="text-danger fw-bold"><i class="fa-solid fa-triangle-exclamation me-1"></i> Press &amp; Hold to verify first!</span>';
+                }
+                if (statusLabel) {
+                    statusLabel.innerHTML = '<span class="text-danger fw-bold"><i class="fa-solid fa-lock me-1"></i> Required</span>';
+                }
             }
         });
     }

@@ -266,14 +266,9 @@ def login():
         if not is_testing:
             session_token = session.get("slider_token")
             valid_slider = shield.verify_slider_token(session_token, slider_token)
-            if not valid_slider:
-                # If legitimate credentials are provided (user exists with correct password), allow seamless pass (e.g. mobile touch)
-                user_precheck = db.authenticate_user(username, password)
-                if user_precheck:
-                    valid_slider = True
 
             if not valid_slider:
-                flash("Human Verification Required: Please complete the slider check to verify you are human.", "danger")
+                flash("Human Verification Required: Please press and hold the security bar until it turns green.", "danger")
                 new_token = shield.generate_slider_challenge()
                 session["slider_token"] = new_token
                 return redirect(url_for("login"))
@@ -322,7 +317,7 @@ def login():
 def api_refresh_captcha():
     slider_token = shield.generate_slider_challenge()
     session["slider_token"] = slider_token
-    return jsonify({"success": True, "token": slider_token, "question": "Slide to verify"})
+    return jsonify({"success": True, "token": slider_token, "question": "Press & Hold to verify"})
 
 @app.route("/api/security/unblock-ip", methods=["POST"])
 def api_unblock_ip():
@@ -570,6 +565,7 @@ def change_password():
 # 1. DASHBOARD & OVERVIEW
 # ==========================================
 @app.route("/")
+@app.route("/dashboard")
 @app.route("/academiapro")
 @app.route("/academiapro/")
 def dashboard():

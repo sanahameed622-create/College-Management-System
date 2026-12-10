@@ -924,7 +924,6 @@
                     </div>
                 {% endif %}
             </div>
-            </div>
         </div>
     </div>
 
@@ -1072,6 +1071,18 @@
                     if (avatarModalInstance) avatarModalInstance.hide();
                     alertEl.innerHTML = '';
                 }, 800);
+            }
+        });
+    }
+    // Global Top Search Bar handler
+    const globalSearchInput = document.getElementById('globalTopSearch');
+    if (globalSearchInput) {
+        globalSearchInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                const q = this.value.trim();
+                if (!q) return;
+                window.location.href = '/student-desk?roll_number=' + encodeURIComponent(q);
             }
         });
     }
