@@ -404,7 +404,7 @@
         .workspace-content {
             padding: 26px 30px;
             min-height: calc(100vh - 65px);
-            animation: maskRevealPage 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: maskRevealPage 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @keyframes maskRevealPage {
             0% { clip-path: inset(0 0 100% 0); opacity: 0.4; }
@@ -417,7 +417,7 @@
             100% { clip-path: none; transform: none; opacity: 1; }
         }
         .mask-reveal-animate {
-            animation: maskRevealUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: maskRevealUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         /* Scrollbars */
@@ -592,7 +592,7 @@
             min-width: 0;
             padding: 4px 6px 24px;
             min-height: calc(100vh - 100px);
-            animation: maskRevealPage 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: maskRevealPage 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         .nav-gold-link {
@@ -931,6 +931,12 @@
                         </li>
 
                         {% if logged_role != 'Student' and logged_role != 'Teacher' %}
+                        <li class="nav-item">
+                            <a href="{{ url_for('parent_dashboard') }}" class="nav-gold-link {% if request.path == '/parent-dashboard' %}active{% endif %}">
+                                <i class="fa-solid fa-users-viewfinder text-warning"></i>
+                                <span>Parent Portal</span>
+                            </a>
+                        </li>
                         <!-- Finance & Bank Challans -->
                         <li class="nav-item">
                             <a href="{{ url_for('finance') }}" class="nav-gold-link {% if request.path == '/finance' %}active{% endif %}">
@@ -1110,6 +1116,12 @@
                     </li>
 
                     {% if logged_role != 'Student' and logged_role != 'Teacher' %}
+                    <li class="nav-item">
+                        <a href="{{ url_for('parent_dashboard') }}" class="nav-gold-link {% if request.path == '/parent-dashboard' %}active{% endif %}">
+                            <i class="fa-solid fa-users-viewfinder text-warning"></i>
+                            <span>Parent Portal</span>
+                        </a>
+                    </li>
                     <li class="nav-item">
                         <a href="{{ url_for('finance') }}" class="nav-gold-link {% if request.path == '/finance' %}active{% endif %}">
                             <i class="fa-solid fa-file-invoice-dollar"></i>
@@ -1396,7 +1408,8 @@
         const loader = document.getElementById('pageSandLoader');
         if (loader) loader.classList.add('hidden');
     }
-    setTimeout(hideSandLoader, 90);
+    setTimeout(hideSandLoader, 25);
+    document.addEventListener('DOMContentLoaded', hideSandLoader);
     window.addEventListener('load', hideSandLoader);
 
     // 2. Pull-Cord Lamp & Corner-to-Corner Water Ripple Theme Switcher (Light Default -> Pull Lamp ON for Dark Mode)

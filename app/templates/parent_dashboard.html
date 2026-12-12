@@ -1,0 +1,345 @@
+{% extends "base.html" %}
+{% block title %}Parent Dashboard - AcademiaPro{% endblock %}
+
+{% block content %}
+<style>
+    .parent-hero {
+        background: var(--bg-card);
+        border-radius: 18px;
+        padding: 24px 28px;
+        box-shadow: var(--card-shadow);
+        margin-bottom: 24px;
+    }
+    .parent-kpi {
+        background: var(--bg-card);
+        border-radius: 16px;
+        padding: 20px;
+        box-shadow: var(--card-shadow);
+        height: 100%;
+    }
+    .parent-kpi-val {
+        font-size: 28px;
+        font-weight: 800;
+        color: var(--text-main);
+        margin: 6px 0 4px;
+    }
+    .parent-kpi-lbl {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+    .parent-panel {
+        background: var(--bg-card);
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: var(--card-shadow);
+        margin-bottom: 24px;
+    }
+    .alert-row-card {
+        background: var(--bg-elevated);
+        border-radius: 14px;
+        padding: 16px 18px;
+        margin-bottom: 12px;
+        border-left: 4px solid #f59e0b;
+    }
+    .alert-row-card.is-absent {
+        border-left-color: #ef4444;
+    }
+    .alert-row-card.is-weekly {
+        border-left-color: #10b981;
+    }
+    .parent-input {
+        background: var(--bg-elevated) !important;
+        color: var(--text-main) !important;
+        border: 1px solid var(--border-glass) !important;
+        border-radius: 12px !important;
+        padding: 10px 14px !important;
+    }
+</style>
+
+<div class="container-fluid px-0">
+    <!-- Top Child Summary Hero -->
+    <div class="parent-hero d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold text-white"
+                 style="width: 56px; height: 56px; background: #f59e0b; font-size: 20px; flex-shrink: 0;">
+                {{ student.first_name[0] }}{{ student.last_name[0] }}
+            </div>
+            <div>
+                <h3 class="fw-bold mb-1" style="color: var(--text-main);">Parent Monitoring Portal</h3>
+                <div style="color: var(--text-muted); font-size: 14px;">
+                    Student: <strong style="color: var(--text-main);">{{ student.first_name }} {{ student.last_name }}</strong>
+                    ({{ student.roll_number }}) &middot; {{ student.program_name or student.program_code or 'Academic Program' }} &middot; Semester {{ student.current_semester_num }}
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if logged_role != 'Parent' and all_students %}
+            <form method="GET" action="{{ url_for('parent_dashboard') }}" class="d-flex align-items-center gap-2">
+                <select name="student_id" class="form-select form-select-sm parent-input" onchange="this.form.submit()" style="min-width: 210px;">
+                    {% for st_opt in all_students %}
+                    <option value="{{ st_opt.student_id }}" {% if st_opt.student_id == student.student_id %}selected{% endif %}>
+                        {{ st_opt.roll_number }} - {{ st_opt.full_name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </form>
+            {% endif %}
+            <button type="button" class="btn btn-primary btn-sm rounded-3 px-3 py-2" id="sendWeeklyNowBtn" onclick="triggerWeeklyReport({{ student.student_id }})">
+                <i class="fa-solid fa-paper-plane me-1"></i> Send Weekly Report
+            </button>
+        </div>
+    </div>
+
+    <!-- 4 Clean KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="parent-kpi">
+                <div class="parent-kpi-lbl">Overall Attendance</div>
+                <div class="parent-kpi-val" style="color: {% if summary.attendance_percentage < 75 %}#ef4444{% else %}#10b981{% endif %};">
+                    {{ summary.attendance_percentage }}%
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted);">Minimum 75% required for exams</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="parent-kpi">
+                <div class="parent-kpi-lbl">Current CGPA</div>
+                <div class="parent-kpi-val">{{ summary.cgpa }}</div>
+                <div style="font-size: 12px; color: var(--text-muted);">Academic standing across courses</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="parent-kpi">
+                <div class="parent-kpi-lbl">Fee Balance Due</div>
+                <div class="parent-kpi-val" style="color: {% if (summary.balance_due or 0) > 0 %}#f59e0b{% else %}#10b981{% endif %};">
+                    PKR {{ "{:,.0f}".format(summary.balance_due or 0) }}
+                </div>
+                <div style="font-size: 12px; color: var(--text-muted);">Paid: PKR {{ "{:,.0f}".format(summary.paid_fee or 0) }}</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="parent-kpi">
+                <div class="parent-kpi-lbl">Absent &amp; Late Alerts</div>
+                <div class="parent-kpi-val">{{ absent_late_alerts|length }}</div>
+                <div style="font-size: 12px; color: var(--text-muted);">{{ unread_count }} unread notification(s)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Column: Real-Time Absent / Late Lecture Feed + Weekly Progress Report -->
+        <div class="col-lg-8">
+            <div class="parent-panel">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1" style="color: var(--text-main);">Live Absent &amp; Late Lecture Alerts</h5>
+                        <div style="font-size: 13px; color: var(--text-muted);">Automatically updated the moment faculty marks a student Absent or Late</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" onclick="markAllAlertsRead({{ student.student_id }})">
+                        <i class="fa-solid fa-check-double me-1"></i> Mark Read
+                    </button>
+                </div>
+
+                {% if absent_late_alerts %}
+                    {% for al in absent_late_alerts %}
+                    <div class="alert-row-card {% if al.alert_type == 'ABSENT_ALERT' %}is-absent{% endif %}">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                            <div class="fw-bold" style="color: var(--text-main); font-size: 15px;">
+                                {% if al.alert_type == 'ABSENT_ALERT' %}
+                                    <i class="fa-solid fa-circle-xmark text-danger me-1"></i> Absent Lecture Alert
+                                {% else %}
+                                    <i class="fa-solid fa-clock text-warning me-1"></i> Late Arrival Alert
+                                {% endif %}
+                                &mdash; {{ al.course_code }} ({{ al.course_title }})
+                            </div>
+                            <span style="font-size: 12px; color: var(--text-muted);">{{ al.lecture_date }}</span>
+                        </div>
+                        <div class="row g-2 mb-2" style="font-size: 13px; color: var(--text-main);">
+                            <div class="col-sm-4"><strong>Timing:</strong> {{ al.lecture_timing or 'Scheduled Slot' }}</div>
+                            <div class="col-sm-4"><strong>Class / Room:</strong> Sec {{ al.section_name or 'A' }} &middot; {{ al.room_number or 'Campus' }}</div>
+                            <div class="col-sm-4"><strong>Instructor:</strong> {{ al.teacher_name or 'Faculty' }}</div>
+                        </div>
+                        <div style="font-size: 12.5px; color: var(--text-muted); white-space: pre-line;" class="mb-3">{{ al.message_body }}</div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <small style="color: #10b981; font-weight: 600;">
+                                <i class="fa-solid fa-check-circle me-1"></i> {{ al.delivery_status }}
+                            </small>
+                            <div class="d-flex gap-2">
+                                <a href="{{ al.whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-success rounded-3">
+                                    <i class="fa-brands fa-whatsapp me-1"></i> WhatsApp
+                                </a>
+                                <a href="{{ al.gmail_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary rounded-3">
+                                    <i class="fa-solid fa-envelope me-1"></i> Gmail
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4" style="color: var(--text-muted);">
+                        <i class="fa-solid fa-circle-check text-success fs-2 mb-2 d-block"></i>
+                        No absent or late lecture alerts recorded. Excellent punctuality!
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Weekly Progress Report Card -->
+            <div class="parent-panel">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1" style="color: var(--text-main);">Automated Weekly Progress Report</h5>
+                        <div style="font-size: 13px; color: var(--text-muted);">Compiled weekly and dispatched via WhatsApp &amp; Gmail</div>
+                    </div>
+                    <a href="{{ url_for('roll_number_slip', student_id=student.student_id) }}" class="btn btn-sm btn-outline-primary rounded-3 btn-download-morph">
+                        <i class="fa-solid fa-file-arrow-down me-1"></i> Academic Slip
+                    </a>
+                </div>
+
+                {% if latest_weekly_report %}
+                <div class="alert-row-card is-weekly">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <strong style="color: var(--text-main);">{{ latest_weekly_report.subject }}</strong>
+                        <small style="color: var(--text-muted);">{{ latest_weekly_report.lecture_date }}</small>
+                    </div>
+                    <div style="font-size: 13px; color: var(--text-main); white-space: pre-line;" class="mb-3">{{ latest_weekly_report.message_body }}</div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <small style="color: #10b981; font-weight: 600;">
+                            <i class="fa-solid fa-paper-plane me-1"></i> {{ latest_weekly_report.delivery_status }}
+                        </small>
+                        <div class="d-flex gap-2">
+                            <a href="{{ latest_weekly_report.whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-success rounded-3">
+                                <i class="fa-brands fa-whatsapp me-1"></i> Send Weekly on WhatsApp
+                            </a>
+                            <a href="{{ latest_weekly_report.gmail_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary rounded-3">
+                                <i class="fa-solid fa-envelope me-1"></i> Send Weekly on Gmail
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Right Column: Guardian Delivery Preferences & Course Attendance Breakdown -->
+        <div class="col-lg-4">
+            <div class="parent-panel">
+                <h5 class="fw-bold mb-1" style="color: var(--text-main);">WhatsApp &amp; Gmail Preferences</h5>
+                <div style="font-size: 13px; color: var(--text-muted);" class="mb-3">Configure automatic delivery for absent alerts and weekly reports</div>
+
+                <form id="parentPrefsForm" onsubmit="saveParentPrefs(event, {{ student.student_id }})">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" style="color: var(--text-main);">Guardian WhatsApp Number</label>
+                        <input type="text" class="form-control parent-input" id="prefPhone" value="{{ prefs.guardian_phone or '' }}" placeholder="+923001234567">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" style="color: var(--text-main);">Guardian Gmail Address</label>
+                        <input type="email" class="form-control parent-input" id="prefEmail" value="{{ prefs.guardian_email or '' }}" placeholder="parent@gmail.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold" style="color: var(--text-main);">Weekly Report Day</label>
+                        <select class="form-select parent-input" id="prefDay">
+                            {% for d in ['Friday', 'Saturday', 'Sunday', 'Monday'] %}
+                            <option value="{{ d }}" {% if prefs.weekly_report_day == d %}selected{% endif %}>{{ d }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-check form-switch mb-2">
+                        <input class="form-check-input" type="checkbox" id="prefWa" {% if prefs.whatsapp_enabled %}checked{% endif %}>
+                        <label class="form-check-label small" for="prefWa" style="color: var(--text-main);">Auto-prepare WhatsApp Alerts</label>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" id="prefEmailOn" {% if prefs.email_enabled %}checked{% endif %}>
+                        <label class="form-check-label small" for="prefEmailOn" style="color: var(--text-main);">Auto-send Gmail Progress Reports</label>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 rounded-3">
+                        <i class="fa-solid fa-floppy-disk me-1"></i> Save Notification Settings
+                    </button>
+                    <div id="prefsSaveMsg" class="mt-2 small"></div>
+                </form>
+            </div>
+
+            <div class="parent-panel">
+                <h5 class="fw-bold mb-3" style="color: var(--text-main);">Course Attendance Summary</h5>
+                {% if attendance %}
+                    {% for att in attendance %}
+                    <div class="d-flex justify-content-between align-items-center py-2" style="border-bottom: 1px solid var(--border-glass);">
+                        <div>
+                            <div class="fw-semibold" style="color: var(--text-main); font-size: 13.5px;">{{ att.course_code }}</div>
+                            <div style="font-size: 12px; color: var(--text-muted);">{{ att.attended_lectures }}/{{ att.total_lectures_held }} lectures</div>
+                        </div>
+                        <span class="fw-bold" style="color: {% if (att.attendance_percentage if att.attendance_percentage is not none else 100) < 75 %}#ef4444{% else %}#10b981{% endif %};">
+                            {{ att.attendance_percentage if att.attendance_percentage is not none else 100 }}%
+                        </span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div style="font-size: 13px; color: var(--text-muted);">No course attendance records yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function triggerWeeklyReport(studentId) {
+    const btn = document.getElementById('sendWeeklyNowBtn');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-1"></i> Generating...';
+    }
+    try {
+        const res = await fetch('/api/parent/send-weekly-report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ student_id: studentId })
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            alert(data.error || 'Could not generate report.');
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i> Send Weekly Report';
+        }
+    }
+}
+
+async function saveParentPrefs(e, studentId) {
+    e.preventDefault();
+    const msg = document.getElementById('prefsSaveMsg');
+    msg.innerHTML = '<span class="text-muted">Saving...</span>';
+    const res = await fetch('/api/parent/save-prefs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            student_id: studentId,
+            guardian_phone: document.getElementById('prefPhone').value.trim(),
+            guardian_email: document.getElementById('prefEmail').value.trim(),
+            weekly_report_day: document.getElementById('prefDay').value,
+            whatsapp_enabled: document.getElementById('prefWa').checked ? 1 : 0,
+            email_enabled: document.getElementById('prefEmailOn').checked ? 1 : 0
+        })
+    });
+    const data = await res.json();
+    if (data.success) {
+        msg.innerHTML = '<span class="text-success fw-semibold">Preferences saved!</span>';
+    } else {
+        msg.innerHTML = '<span class="text-danger">' + (data.error || 'Save failed') + '</span>';
+    }
+}
+
+async function markAllAlertsRead(studentId) {
+    await fetch('/api/parent/mark-read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_id: studentId })
+    });
+    window.location.reload();
+}
+</script>
+{% endblock %}

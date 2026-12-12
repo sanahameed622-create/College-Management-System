@@ -229,8 +229,9 @@ def require_authentication_and_security_shield():
         flash("Faculty Desk: You have been routed to your designated Academic & Teaching Portal.", "info")
         return redirect(url_for("academics"))
 
-    # Role 3: Parent (Restricted to child portal, docs & AI Assistant)
+    # Role 3: Parent (Restricted to Parent Dashboard, child portal, docs & AI Assistant)
     parent_allowed = [
+        'parent_dashboard', 'api_parent_send_weekly_report', 'api_parent_save_prefs', 'api_parent_mark_read',
         'student_desk', 'logout', 'student_id_card', 'fee_challan',
         'roll_number_slip', 'ai_assistant', 'api_ai_query', 'api_student_ai',
         'api_poll_notifications', 'static'
@@ -238,7 +239,7 @@ def require_authentication_and_security_shield():
     if user_role == "Parent" and request.endpoint not in parent_allowed:
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "error": "Access Denied: Parent account only has permission to view child academic progress & challans."}), 403
-        return redirect(url_for("student_desk"))
+        return redirect(url_for("parent_dashboard"))
 
     # Role 4: Evaluator (Demo Mode: Blocked from tampering with passwords, campus pictures, raw SQL, or security modifications)
     evaluator_blocked = [
@@ -319,7 +320,7 @@ def login():
             elif user.get("role_name") == "StoreKeeper":
                 return redirect(url_for("inventory"))
             elif user.get("role_name") == "Parent":
-                return redirect(url_for("student_desk"))
+                return redirect(url_for("parent_dashboard"))
             return redirect(url_for("dashboard"))
         else:
             shield.record_login_attempt(client_ip, username, success=False)
@@ -504,7 +505,7 @@ def settings():
 
     if user_role in ["Student", "Teacher", "Parent"]:
         flash("Unauthorized Access: White-label branding and administrative configuration are restricted strictly to Institutional Administrators.", "danger")
-        return redirect(url_for("student_desk" if user_role in ["Student", "Parent"] else "academics"))
+        return redirect(url_for("parent_dashboard" if user_role == "Parent" else ("student_desk" if user_role == "Student" else "academics")))
 
     if request.method == "POST":
         # ONLY MASTER ADMINISTRATOR CAN MODIFY SETTINGS OR CAMPUS BANNER
@@ -825,7 +826,9 @@ def attendance():
                 })
         res = db.record_digital_attendance(section_id, date_str, records)
         if res.get("success"):
-            flash(f"Digital attendance register saved successfully for {res.get('count')} student(s) on {date_str}!", "success")
+            alerts_cnt = res.get("alerts_sent", 0)
+            extra = f" ({alerts_cnt} instant Absent/Late Parent Portal alert(s) dispatched!)" if alerts_cnt else ""
+            flash(f"Digital attendance register saved successfully for {res.get('count')} student(s) on {date_str}!{extra}", "success")
         else:
             flash(f"Failed to record attendance: {res.get('error')}", "danger")
         return redirect(url_for("attendance", section_id=section_id, lecture_date=date_str))
@@ -1103,6 +1106,48 @@ def api_execute_sql():
         })
     except Exception as e:
         return jsonify({"success": False, "error": str(e)})
+
+# ==========================================
+# PARENT MONITORING PORTAL & WEEKLY REPORTS
+# ==========================================
+@app.route("/parent-dashboard")
+@app.route("/parent-portal")
+def parent_dashboard():
+    student_id = request.args.get("student_id", type=int)
+    username = session.get("username", "")
+    data = db.get_parent_dashboard_data(student_id=student_id, username=username)
+    if not data:
+        flash("No student profile found for Parent Portal.", "warning")
+        return redirect(url_for("dashboard"))
+    return render_template("parent_dashboard.html", **data)
+
+@app.route("/api/parent/send-weekly-report", methods=["POST"])
+def api_parent_send_weekly_report():
+    data = request.get_json() or {}
+    student_id = int(data.get("student_id", 1))
+    res = db.generate_weekly_parent_report(student_id)
+    return jsonify(res)
+
+@app.route("/api/parent/save-prefs", methods=["POST"])
+def api_parent_save_prefs():
+    data = request.get_json() or {}
+    student_id = int(data.get("student_id", 1))
+    res = db.save_parent_notification_prefs(
+        student_id=student_id,
+        phone=data.get("guardian_phone", "").strip(),
+        email=data.get("guardian_email", "").strip(),
+        wa_on=int(data.get("whatsapp_enabled", 1)),
+        em_on=int(data.get("email_enabled", 1)),
+        report_day=data.get("weekly_report_day", "Saturday")
+    )
+    return jsonify(res)
+
+@app.route("/api/parent/mark-read", methods=["POST"])
+def api_parent_mark_read():
+    data = request.get_json() or {}
+    student_id = int(data.get("student_id", 1))
+    db.mark_parent_alerts_read(student_id)
+    return jsonify({"success": True})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

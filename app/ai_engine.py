@@ -249,6 +249,107 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
             "row_count": len(rows)
         }
 
+    # 4d. Student Absent / Not Present / Late / Present Lists (English + Roman Urdu)
+    negation_markers = ["nhi", "nahi", "na ", "not ", "absent", "ghair", "chutti", "missing", "bunk", "miss"]
+    presence_markers = ["present", "hazir", "aya", "ay", "aye", "aaye", "attendance", "hazri"]
+    student_markers = ["student", "students", "bachy", "bachon", "talba", "class", "roll", "list"]
+
+    asks_absent_students = (
+        ("absent" in ql and not any(t in ql for t in teacher_markers))
+        or (any(n in ql for n in negation_markers) and any(p in ql for p in presence_markers) and not any(t in ql for t in teacher_markers))
+        or ("late" in ql and any(s in ql for s in student_markers))
+    )
+    asks_present_students = (
+        any(p in ql for p in ["present", "hazir"])
+        and any(s in ql for s in student_markers)
+        and not any(n in ql for n in negation_markers)
+        and not any(t in ql for t in teacher_markers)
+    )
+
+    if asks_absent_students or asks_present_students:
+        if user_role == "Student":
+            rows = db.query("SELECT course_code, course_title, total_lectures_held, attended_lectures, attendance_percentage, examination_eligibility FROM v_attendance_shortage WHERE student_id = ?", (effective_student_id,))
+            return {"success": True, "answer": f"Here is your personal attendance record across {len(rows)} course(s)." if rows else "No attendance records found for your account yet.", "rows": rows, "row_count": len(rows)}
+
+        import datetime as _dt
+        today_iso = _dt.date.today().isoformat()
+        want_status = ("Present",) if asks_present_students else (("Late",) if "late" in ql and "absent" not in ql and "nhi" not in ql and "nahi" not in ql else ("Absent", "Late"))
+        placeholders = ",".join("?" for _ in want_status)
+
+        rows_today = db.query(
+            f"""
+            SELECT st.roll_number, st.first_name || ' ' || st.last_name AS student_name,
+                   c.course_code, c.title AS course_title, s.section_name AS class_section,
+                   s.room_number, a.lecture_date, a.status, a.remarks
+            FROM attendance a
+            JOIN enrollment e ON a.enrollment_id = e.enrollment_id
+            JOIN student st ON e.student_id = st.student_id
+            JOIN section s ON e.section_id = s.section_id
+            JOIN course c ON s.course_id = c.course_id
+            WHERE a.lecture_date = ? AND a.status IN ({placeholders})
+            ORDER BY st.roll_number ASC
+            """,
+            (today_iso, *want_status)
+        )
+        if rows_today:
+            label = "present" if asks_present_students else "absent / late"
+            return {
+                "success": True,
+                "answer": f"Aaj ({today_iso}) {len(rows_today)} {label} student record(s) mile hain:",
+                "rows": rows_today,
+                "row_count": len(rows_today)
+            }
+
+        # Fallback to latest marked attendance records so user always gets real data
+        rows_latest = db.query(
+            f"""
+            SELECT st.roll_number, st.first_name || ' ' || st.last_name AS student_name,
+                   c.course_code, c.title AS course_title, s.section_name AS class_section,
+                   s.room_number, a.lecture_date, a.status, a.remarks
+            FROM attendance a
+            JOIN enrollment e ON a.enrollment_id = e.enrollment_id
+            JOIN student st ON e.student_id = st.student_id
+            JOIN section s ON e.section_id = s.section_id
+            JOIN course c ON s.course_id = c.course_id
+            WHERE a.status IN ({placeholders})
+            ORDER BY a.lecture_date DESC, st.roll_number ASC
+            LIMIT 25
+            """,
+            want_status
+        )
+        label = "present" if asks_present_students else "absent / late"
+        if rows_latest:
+            latest_dt = rows_latest[0]["lecture_date"]
+            return {
+                "success": True,
+                "answer": f"Aaj ({today_iso}) ki attendance abhi mark nahi hui, lekin latest marked records (as of {latest_dt}) mein {len(rows_latest)} {label} student(s) hain:",
+                "rows": rows_latest,
+                "row_count": len(rows_latest)
+            }
+        return {
+            "success": True,
+            "answer": f"Abhi tak kisi student ka {label} record mark nahi hua.",
+            "rows": [],
+            "row_count": 0
+        }
+
+    # 4e. Parent Alerts / Weekly Progress Reports
+    if any(k in ql for k in ["parent", "guardian", "whatsapp", "weekly report", "progress report", "walid", "waldain"]):
+        db._ensure_parent_tables()
+        rows = db.query("""
+            SELECT a.alert_type, st.roll_number, st.first_name || ' ' || st.last_name AS student_name,
+                   a.course_code, a.lecture_timing, a.lecture_date, a.channel, a.delivery_status
+            FROM parent_alert_log a
+            JOIN student st ON a.student_id = st.student_id
+            ORDER BY a.alert_id DESC LIMIT 20
+        """)
+        return {
+            "success": True,
+            "answer": f"Found {len(rows)} parent portal alert(s) / weekly progress report(s).",
+            "rows": rows,
+            "row_count": len(rows)
+        }
+
     # 5. Top / Highest / Best Rankings
     if any(k in ql for k in ["top student", "highest gpa", "best student", "topper", "highest grade"]):
         rows = db.query("SELECT roll_number, student_name, course_code, final_grade, gpa_points FROM v_student_transcript ORDER BY gpa_points DESC LIMIT 10")
@@ -368,6 +469,10 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
             )
             if cr_rows:
                 return {"success": True, "answer": f"Found {len(cr_rows)} course match(es) for '{w}'.", "rows": cr_rows, "row_count": len(cr_rows)}
+
+        if any(s in ql for s in ["student", "students", "bachy", "bachon", "talba"]):
+            all_st = db.query("SELECT roll_number, first_name || ' ' || last_name AS student_name, academic_tier, current_semester_num AS semester, status FROM student ORDER BY student_id ASC LIMIT 25")
+            return {"success": True, "answer": f"Showing {len(all_st)} active/enrolled student(s).", "rows": all_st, "row_count": len(all_st)}
 
     # 14. Live General Knowledge & Study Assistant (Wikipedia / DuckDuckGo)
     live_ans = _fetch_live_knowledge(q)
