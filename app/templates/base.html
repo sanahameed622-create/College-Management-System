@@ -18,6 +18,33 @@
         :root {
             --bs-primary: #f59e0b !important;
             --bs-primary-rgb: 245, 158, 11 !important;
+            --bs-link-color: #d97706 !important;
+            --bs-link-hover-color: #b45309 !important;
+            --bs-body-bg: #f3f5fa !important;
+            --bs-body-color: #0f172a !important;
+            --bs-border-color: rgba(15, 23, 42, 0.08) !important;
+
+            --bg-canvas: #f3f5fa;
+            --bg-surface: #ffffff;
+            --bg-elevated: #eef2f8;
+            --bg-card: #ffffff;
+            --border-glass: rgba(15, 23, 42, 0.06);
+            --border-gold: rgba(245, 158, 11, 0.3);
+            --gold-primary: #f59e0b;
+            --accent: #f59e0b;
+            --accent-hover: #d97706;
+            --accent-soft: rgba(245, 158, 11, 0.14);
+            --gold-gradient: #f59e0b;
+            --navy-gradient: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+            --shimmer-base: rgba(15, 23, 42, 0.08);
+            --shimmer-highlight: rgba(245, 158, 11, 0.28);
+            --wave-target-bg: #060d1f;
+        }
+
+        [data-theme="dark"] {
             --bs-link-color: #f59e0b !important;
             --bs-link-hover-color: #fbbf24 !important;
             --bs-body-bg: #060d1f !important;
@@ -29,37 +56,12 @@
             --bg-elevated: #112042;
             --bg-card: #0b1630;
             --border-glass: rgba(255, 255, 255, 0.05);
-            --border-gold: rgba(245, 158, 11, 0.25);
-            --gold-primary: #f59e0b;
-            --accent: #f59e0b;
-            --accent-hover: #d97706;
-            --accent-soft: rgba(245, 158, 11, 0.14);
-            --gold-gradient: #f59e0b;
-            --navy-gradient: #060d1f;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
             --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
             --shimmer-base: rgba(255, 255, 255, 0.08);
             --shimmer-highlight: rgba(245, 158, 11, 0.25);
             --wave-target-bg: #f3f5fa;
-        }
-
-        [data-theme="light"] {
-            --bs-body-bg: #f3f5fa !important;
-            --bs-body-color: #0f172a !important;
-            --bs-border-color: rgba(15, 23, 42, 0.08) !important;
-
-            --bg-canvas: #f3f5fa;
-            --bg-surface: #ffffff;
-            --bg-elevated: #eef2f8;
-            --bg-card: #ffffff;
-            --border-glass: rgba(15, 23, 42, 0.06);
-            --text-main: #0f172a;
-            --text-muted: #475569;
-            --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-            --shimmer-base: rgba(15, 23, 42, 0.08);
-            --shimmer-highlight: rgba(245, 158, 11, 0.28);
-            --wave-target-bg: #060d1f;
         }
 
         /* CLEAN SOLID SURFACES & TYPOGRAPHY */
@@ -165,12 +167,31 @@
             color: #ffffff !important;
             font-weight: 700 !important;
         }
-        .card .text-dark, .modal-content .text-dark, .offcanvas .text-dark, h5.text-dark, h6.text-dark,
-        [data-theme="light"] .text-white, [data-theme="light"] .text-white-50 {
+        .card .text-dark, .modal-content .text-dark, .offcanvas .text-dark, h5.text-dark, h6.text-dark {
             color: var(--text-main) !important;
         }
-        [data-theme="light"] .text-white-50 {
+        html:not([data-theme="dark"]) .text-white:not(.btn-primary):not(.bg-primary):not(.badge),
+        html:not([data-theme="dark"]) .card-kpi-navy .text-white,
+        html:not([data-theme="dark"]) .card-navy-section .text-white,
+        html:not([data-theme="dark"]) .topbar-header .text-white {
+            color: var(--text-main) !important;
+        }
+        html:not([data-theme="dark"]) .text-white-50,
+        html:not([data-theme="dark"]) .card-kpi-navy .text-white-50,
+        html:not([data-theme="dark"]) .card-navy-section .text-white-50 {
             color: var(--text-muted) !important;
+        }
+        html:not([data-theme="dark"]) .campus-hero-banner .text-white {
+            color: #ffffff !important;
+        }
+        html:not([data-theme="dark"]) .campus-hero-banner .text-white-50 {
+            color: rgba(255, 255, 255, 0.78) !important;
+        }
+        html:not([data-theme="dark"]) .card-kpi-navy,
+        html:not([data-theme="dark"]) .card-navy-section {
+            background: var(--bg-surface) !important;
+            color: var(--text-main) !important;
+            box-shadow: var(--card-shadow) !important;
         }
         .card .text-muted, .modal-content .text-muted, .text-secondary {
             color: var(--text-muted) !important;
@@ -283,57 +304,49 @@
             100% { clip-path: circle(165% at 96% 4%); opacity: 0; }
         }
 
-        /* Pull-Cord Lamp Switch */
+        /* Pull-Cord Hanging Lamp Switch */
         .pull-lamp-wrap {
             position: relative;
             display: flex;
-            flex-direction: column;
-            align-items: center;
+            align-items: flex-start;
+            justify-content: center;
             cursor: pointer;
             user-select: none;
-            padding: 0 6px;
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            background: var(--bg-elevated);
+            transition: background 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            overflow: visible;
         }
-        .lamp-shade {
-            width: 24px;
-            height: 12px;
-            background: var(--text-muted);
-            border-radius: 12px 12px 3px 3px;
-            position: relative;
-            transition: background 0.25s ease, box-shadow 0.25s ease;
+        .pull-lamp-wrap:hover {
+            background: var(--accent-soft);
         }
-        .lamp-bulb {
-            width: 10px;
-            height: 6px;
-            background: #94a3b8;
-            border-radius: 0 0 6px 6px;
-            margin: 0 auto;
-            transition: background 0.25s ease, box-shadow 0.25s ease;
+        .pull-lamp-svg {
+            width: 40px;
+            height: 44px;
+            overflow: visible;
         }
-        [data-theme="light"] .lamp-shade {
-            background: #f59e0b;
+        .lamp-chain-group {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
         }
-        [data-theme="light"] .lamp-bulb {
-            background: #fde047;
-            box-shadow: 0 4px 16px 4px rgba(250, 204, 21, 0.85);
+        .pull-lamp-wrap.pulled .lamp-chain-group {
+            transform: translateY(8px);
         }
-        .lamp-cord {
-            width: 2px;
-            height: 14px;
-            background: var(--text-muted);
-            position: relative;
-            transition: height 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        .lamp-glow-cone {
+            opacity: 0;
+            transition: opacity 0.35s ease;
         }
-        .lamp-knob {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: var(--accent);
-            position: absolute;
-            bottom: -4px;
-            left: -2.5px;
+        .lamp-bulb-glass {
+            fill: #cbd5e1;
+            transition: fill 0.3s ease, filter 0.3s ease;
         }
-        .pull-lamp-wrap.pulled .lamp-cord {
-            height: 26px;
+        [data-theme="dark"] .lamp-bulb-glass {
+            fill: #fde047;
+            filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.95));
+        }
+        [data-theme="dark"] .lamp-glow-cone {
+            opacity: 0.45;
         }
 
         /* Jelly Bounce Buttons */
@@ -524,20 +537,38 @@
             background: var(--accent-soft);
         }
 
+        /* App Shell: Floating Sidebar + Workspace without overlap */
+        .app-shell {
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+            padding: 16px 20px;
+            max-width: 100%;
+        }
+
         /* Floating Detached Sidebar Navigation */
         .sidebar-navy {
             background: var(--bg-surface);
             border-radius: 20px;
-            margin: 16px 0 16px 16px;
-            height: calc(100vh - 98px);
+            width: 245px;
+            flex-shrink: 0;
+            height: calc(100vh - 100px);
             position: sticky;
-            top: 82px;
+            top: 84px;
             padding: 18px 12px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             box-shadow: var(--card-shadow);
             overflow-y: auto;
+        }
+
+        .workspace-content {
+            flex: 1 1 auto;
+            min-width: 0;
+            padding: 4px 6px 24px;
+            min-height: calc(100vh - 100px);
+            animation: maskRevealPage 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         .nav-gold-link {
@@ -637,8 +668,12 @@
             .brand-title-text {
                 font-size: 16px;
             }
+            .app-shell {
+                padding: 10px 8px;
+                gap: 0;
+            }
             .workspace-content {
-                padding: 14px 10px;
+                padding: 4px 2px 18px;
                 min-height: auto;
             }
             .user-capsule {
@@ -654,12 +689,12 @@
     {% block extra_css %}{% endblock %}
 </head>
 <body>
-    <!-- Early Theme Sync -->
+    <!-- Early Theme Sync (Light Mode Default) -->
     <script>
         (function() {
-            const saved = localStorage.getItem('academiapro_theme');
-            if (saved === 'light') {
-                document.documentElement.setAttribute('data-theme', 'light');
+            const saved = localStorage.getItem('academiapro_theme_v2');
+            if (saved === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
             }
         })();
     </script>
@@ -727,10 +762,22 @@
             {% endif %}
 
             <!-- Pull-Cord Hanging Lamp Theme Switcher -->
-            <div class="pull-lamp-wrap" id="pullLampBtn" title="Pull cord to switch theme">
-                <div class="lamp-shade"></div>
-                <div class="lamp-bulb"></div>
-                <div class="lamp-cord"><span class="lamp-knob"></span></div>
+            <div class="pull-lamp-wrap" id="pullLampBtn" title="Pull lamp cord to switch Light / Dark mode">
+                <svg class="pull-lamp-svg" viewBox="0 0 40 44" fill="none">
+                    <!-- Top Wire -->
+                    <line x1="20" y1="0" x2="20" y2="8" stroke="#94a3b8" stroke-width="2"/>
+                    <!-- Warm Light Cone (visible when ON) -->
+                    <polygon class="lamp-glow-cone" points="11,20 29,20 38,42 2,42" fill="#fde047"/>
+                    <!-- Lampshade -->
+                    <path d="M13 8H27L31 20H9L13 8Z" fill="#f59e0b"/>
+                    <!-- Bulb -->
+                    <circle class="lamp-bulb-glass" cx="20" cy="21" r="4"/>
+                    <!-- Hanging Pull Chain & Knob -->
+                    <g class="lamp-chain-group">
+                        <line x1="27" y1="20" x2="27" y2="34" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="2 2"/>
+                        <circle cx="27" cy="36" r="3" fill="#f59e0b"/>
+                    </g>
+                </svg>
             </div>
 
             <!-- User Profile Dropdown Capsule -->
@@ -775,12 +822,11 @@
 
     </header>
 
-    <!-- MAIN BODY: SIDEBAR + CONTENT -->
-    <div class="container-fluid p-0">
-        <div class="row g-0">
+    <!-- MAIN BODY: FLOATING SIDEBAR + WORKSPACE -->
+    <div class="app-shell">
             
-            <!-- LEFT SIDEBAR (DESKTOP DOCKED) -->
-            <div class="col-lg-2 d-none d-lg-flex sidebar-navy">
+            <!-- LEFT FLOATING SIDEBAR (DESKTOP) -->
+            <aside class="d-none d-lg-flex sidebar-navy">
                 <div>
                     <ul class="nav flex-column mb-auto">
                         {% if logged_role != 'Teacher' and logged_role != 'Student' %}
@@ -920,10 +966,10 @@
                     <div class="sidebar-engraving-title">Better Education</div>
                     <div class="sidebar-engraving-sub">Brighter Future</div>
                 </div>
-            </div>
+            </aside>
 
-            <!-- MAIN WORKSPACE (FULL-WIDTH ON MOBILE, 10-COL ON DESKTOP) -->
-            <div class="col-12 col-lg-10 workspace-content">
+            <!-- MAIN WORKSPACE -->
+            <main class="workspace-content">
                 
                 <!-- Flash Messages -->
                 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -950,9 +996,8 @@
                     </div>
                 </footer>
 
-            </div>
+            </main>
 
-        </div>
     </div>
 
     <!-- MOBILE RESPONSIVE OFFCANVAS SIDEBAR (Slide-out navigation for mobile/tablet screens) -->
@@ -1327,7 +1372,7 @@
     setTimeout(hideSandLoader, 280);
     window.addEventListener('load', hideSandLoader);
 
-    // 2. Pull-Cord Lamp & Corner-to-Corner Water Ripple Theme Switcher
+    // 2. Pull-Cord Lamp & Corner-to-Corner Water Ripple Theme Switcher (Light Default -> Pull Lamp ON for Dark Mode)
     const pullLampBtn = document.getElementById('pullLampBtn');
     const waterWave = document.getElementById('themeWaterWave');
     if (pullLampBtn) {
@@ -1335,8 +1380,8 @@
             pullLampBtn.classList.add('pulled');
             setTimeout(() => pullLampBtn.classList.remove('pulled'), 320);
 
-            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            const nextTheme = isLight ? 'dark' : 'light';
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const nextTheme = isDark ? 'light' : 'dark';
 
             if (waterWave) {
                 waterWave.classList.remove('rippling');
@@ -1345,12 +1390,12 @@
             }
 
             setTimeout(() => {
-                if (nextTheme === 'light') {
-                    document.documentElement.setAttribute('data-theme', 'light');
+                if (nextTheme === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
                 } else {
                     document.documentElement.removeAttribute('data-theme');
                 }
-                localStorage.setItem('academiapro_theme', nextTheme);
+                localStorage.setItem('academiapro_theme_v2', nextTheme);
             }, 240);
 
             setTimeout(() => {
