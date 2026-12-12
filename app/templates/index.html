@@ -913,7 +913,7 @@ if (dashAiSubmitBtn) {
                     dashAiStatusBadge.className = 'badge bg-success';
                     dashAiStatusBadge.innerText = 'SUCCESS (ALLOWED)';
                 }
-                let html = `<div class="text-white mb-2">${data.summary || 'Query processed successfully.'}</div>`;
+                let html = `<div class="text-white mb-2">${data.answer || data.summary || 'Query processed successfully.'}</div>`;
                 if (data.rows && data.rows.length > 0) {
                     const cols = Object.keys(data.rows[0]);
                     html += `<div class="table-responsive rounded-2 border border-secondary" style="max-height: 180px;"><table class="table table-sm table-hover mb-0"><thead class="table-light"><tr>`;

@@ -165,6 +165,90 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         res["answer"] = res.get("summary") or "Security audit status retrieved."
         return res
 
+    # 4b. Absent Teachers & Their Scheduled Lectures / Classes (English + Roman Urdu)
+    absent_markers = ["nhi ay", "nahi ay", "nahi aye", "nhi aaye", "nahi aaye", "absent", "on leave", "chutti", "not present", "missing", "leave"]
+    teacher_markers = ["teacher", "teachers", "faculty", "sir", "madam", "ustad", "lecturer", "professor"]
+    lecture_markers = ["lecture", "lectures", "class", "classes", "timetable", "schedule", "room", "hall", "section", "parhata", "teaches", "period"]
+
+    if any(a in ql for a in absent_markers) and (any(t in ql for t in teacher_markers) or any(l in ql for l in lecture_markers)):
+        # Check if user named a specific teacher
+        teachers = db.query("SELECT teacher_id, first_name, last_name FROM teacher")
+        matched_teacher = None
+        for t in teachers:
+            fn = (t.get("first_name") or "").lower()
+            ln = (t.get("last_name") or "").lower()
+            if (fn and fn in ql) or (ln and ln in ql):
+                matched_teacher = t
+                break
+
+        if matched_teacher:
+            rows = db.query(
+                """
+                SELECT t.first_name || ' ' || t.last_name AS teacher_name,
+                       c.course_code, c.title AS course_title,
+                       p.program_code, s.section_name AS class_section,
+                       s.room_number, s.enrolled_count
+                FROM section s
+                JOIN teacher t ON s.teacher_id = t.teacher_id
+                JOIN course c ON s.course_id = c.course_id
+                LEFT JOIN program p ON c.program_id = p.program_id
+                WHERE t.teacher_id = ?
+                ORDER BY c.course_code, s.section_name
+                """,
+                (matched_teacher["teacher_id"],)
+            )
+            t_full = f"{matched_teacher['first_name']} {matched_teacher['last_name']}"
+            return {
+                "success": True,
+                "answer": f"{t_full} ke {len(rows)} assigned lecture(s)/class(es) hain (room aur section details niche table mein hain). Note: System mein daily teacher attendance register alag se mark nahi hua, is liye unke sab scheduled lectures dikhaye ja rahe hain.",
+                "rows": rows,
+                "row_count": len(rows)
+            }
+
+        rows = db.query(
+            """
+            SELECT t.employee_code, t.first_name || ' ' || t.last_name AS teacher_name,
+                   c.course_code, c.title AS course_title,
+                   p.program_code, s.section_name AS class_section,
+                   s.room_number, s.enrolled_count
+            FROM section s
+            JOIN teacher t ON s.teacher_id = t.teacher_id
+            JOIN course c ON s.course_id = c.course_id
+            LEFT JOIN program p ON c.program_id = p.program_id
+            ORDER BY t.first_name, c.course_code
+            """
+        )
+        return {
+            "success": True,
+            "answer": f"System mein abhi daily teacher attendance (absent/present) log alag se mark nahi hota (sirf student lecture attendance track hoti hai). Niche sab {len(rows)} scheduled faculty lectures, classes/sections aur rooms ki complete list hai taaki aap absent teacher ke lectures aur class dekh sakein.",
+            "rows": rows,
+            "row_count": len(rows)
+        }
+
+    # 4c. Lectures / Classes / Timetable / Rooms Schedule
+    if any(l in ql for l in lecture_markers):
+        rows = db.query(
+            """
+            SELECT c.course_code, c.title AS course_title,
+                   p.program_code, s.section_name AS class_section,
+                   s.room_number,
+                   t.first_name || ' ' || t.last_name AS teacher_name,
+                   s.enrolled_count
+            FROM section s
+            JOIN course c ON s.course_id = c.course_id
+            LEFT JOIN teacher t ON s.teacher_id = t.teacher_id
+            LEFT JOIN program p ON c.program_id = p.program_id
+            ORDER BY c.course_code, s.section_name
+            LIMIT 25
+            """
+        )
+        return {
+            "success": True,
+            "answer": f"Found {len(rows)} scheduled lecture section(s) with assigned teachers, classes, and rooms.",
+            "rows": rows,
+            "row_count": len(rows)
+        }
+
     # 5. Top / Highest / Best Rankings
     if any(k in ql for k in ["top student", "highest gpa", "best student", "topper", "highest grade"]):
         rows = db.query("SELECT roll_number, student_name, course_code, final_grade, gpa_points FROM v_student_transcript ORDER BY gpa_points DESC LIMIT 10")
@@ -172,7 +256,7 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
             top = rows[0]
             return {"success": True, "answer": f"Top academic performance: {top['student_name']} ({top['roll_number']}) scored {top['final_grade']} ({top['gpa_points']} GPA) in {top['course_code']}.", "rows": rows, "row_count": len(rows)}
 
-    if any(k in ql for k in ["lowest attendance", "short attendance", "debarred", "shortage", "attendance"]):
+    if any(k in ql for k in ["lowest attendance", "short attendance", "debarred", "shortage", "attendance", "hazri", "kam hazri"]):
         if user_role == "Student":
             rows = db.query("SELECT course_code, course_title, total_lectures_held, attended_lectures, attendance_percentage, examination_eligibility FROM v_attendance_shortage WHERE student_id = ?", (effective_student_id,))
             return {"success": True, "answer": f"Here is your attendance record across {len(rows)} course(s)." if rows else "No attendance records found for your account yet.", "rows": rows, "row_count": len(rows)}
@@ -180,7 +264,7 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         return {"success": True, "answer": f"Found {len(rows)} student attendance record(s) sorted from lowest percentage.", "rows": rows, "row_count": len(rows)}
 
     # 6. Fees / Invoices / Defaulters
-    if any(k in ql for k in ["fee", "invoice", "due", "balance", "challan", "defaulter", "paid", "revenue", "collected"]):
+    if any(k in ql for k in ["fee", "fees", "invoice", "due", "balance", "challan", "defaulter", "paid", "revenue", "collected", "baqi", "paisay", "jama"]):
         if user_role == "Student":
             rows = db.query("SELECT invoice_number, total_amount, paid_amount, balance_due, status FROM student_invoice WHERE student_id = ?", (effective_student_id,))
             return {"success": True, "answer": f"Found {len(rows)} fee invoice(s) on your account." if rows else "You have no pending fee invoices.", "rows": rows, "row_count": len(rows)}
@@ -194,7 +278,7 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         }
 
     # 7. Grades / Transcript / GPA
-    if any(k in ql for k in ["transcript", "grade", "gpa", "cgpa", "result", "marks"]):
+    if any(k in ql for k in ["transcript", "grade", "gpa", "cgpa", "result", "marks", "number", "pass", "fail"]):
         if user_role == "Student":
             rows = db.query("SELECT course_code, course_title, final_grade, gpa_points, quality_points FROM v_student_transcript WHERE student_id = ?", (effective_student_id,))
             return {"success": True, "answer": f"Found {len(rows)} graded course(s) in your transcript." if rows else "No graded courses recorded yet.", "rows": rows, "row_count": len(rows)}
@@ -202,14 +286,14 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         return {"success": True, "answer": f"Showing {len(rows)} student grade record(s).", "rows": rows, "row_count": len(rows)}
 
     # 8. Library / Books
-    if any(k in ql for k in ["book", "overdue", "library", "author", "isbn"]):
+    if any(k in ql for k in ["book", "books", "kitab", "kitabein", "overdue", "library", "author", "isbn"]):
         rows = db.query("SELECT * FROM v_overdue_books LIMIT 20")
         if not rows:
             rows = db.query("SELECT book_id, title, author, publisher, category FROM book LIMIT 15")
         return {"success": True, "answer": f"Found {len(rows)} library book record(s).", "rows": rows, "row_count": len(rows)}
 
     # 9. Inventory / Stock
-    if any(k in ql for k in ["stock", "inventory", "reorder", "lab", "asset", "equipment"]):
+    if any(k in ql for k in ["stock", "inventory", "reorder", "lab", "asset", "equipment", "saman"]):
         if user_role == "Student":
             return {"success": True, "answer": "Lab & inventory management is handled by administration.", "rows": [], "row_count": 0}
         rows = db.query("SELECT * FROM v_low_stock LIMIT 20")
@@ -218,7 +302,7 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         return {"success": True, "answer": f"Found {len(rows)} inventory item(s).", "rows": rows, "row_count": len(rows)}
 
     # 10. Courses / Programs
-    if any(k in ql for k in ["course", "subject", "program", "bs ", "fsc", "ics", "degree", "semester", "credit"]):
+    if any(k in ql for k in ["course", "courses", "subject", "subjects", "program", "bs ", "fsc", "ics", "degree", "semester", "credit"]):
         rows = db.query("SELECT course_code, title AS course_title, credit_hours FROM course LIMIT 25")
         progs = db.query("SELECT program_code, program_name, degree_level FROM program LIMIT 15")
         if "program" in ql or "degree" in ql:
@@ -226,12 +310,12 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
         return {"success": True, "answer": f"Found {len(rows)} course(s) in the curriculum.", "rows": rows, "row_count": len(rows)}
 
     # 11. Teachers / Faculty
-    if any(k in ql for k in ["teacher", "faculty", "professor", "lecturer", "sir", "dr ", "teaches"]):
+    if any(k in ql for k in ["teacher", "teachers", "faculty", "professor", "lecturer", "sir", "dr ", "teaches", "ustad"]):
         rows = db.query("SELECT employee_code, first_name || ' ' || last_name AS full_name, designation, qualification, email FROM teacher LIMIT 20")
         return {"success": True, "answer": f"Found {len(rows)} faculty member(s).", "rows": rows, "row_count": len(rows)}
 
     # 12. Campus Overview / Counts
-    if any(k in ql for k in ["overview", "summary", "how many", "total student", "kitny", "campus", "dashboard", "stats"]):
+    if any(k in ql for k in ["overview", "summary", "how many", "total student", "kitny", "kitne", "campus", "dashboard", "stats", "bachy", "talba"]):
         kpis = db.get_kpis()
         return {
             "success": True,
@@ -255,7 +339,13 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
 
     # 13. Dynamic Entity Search (Check if user mentioned a specific student name, roll number, or course)
     if user_role != "Student":
-        words = [w for w in re.findall(r'[a-zA-Z0-9\-_]{3,}', q) if w.lower() not in {"who", "what", "where", "when", "show", "find", "tell", "about", "give", "list", "the", "are", "is", "student", "students", "info", "details", "data"}]
+        stopwords = {
+            "who", "what", "where", "when", "show", "find", "tell", "about", "give", "list",
+            "the", "are", "is", "was", "were", "student", "students", "info", "details", "data",
+            "kon", "kya", "kis", "ky", "ke", "ka", "ki", "mein", "nhi", "nahi", "aaj", "thy",
+            "the", "hain", "hai", "aur", "bhi", "sab", "un", "unke", "unko", "ay", "aye", "aaye"
+        }
+        words = [w for w in re.findall(r'[a-zA-Z0-9\-_]{3,}', q) if w.lower() not in stopwords]
         for w in words[:3]:
             like = f"%{w}%"
             st_rows = db.query(
