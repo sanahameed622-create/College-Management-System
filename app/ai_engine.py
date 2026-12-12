@@ -245,6 +245,14 @@ def answer_any_question(db, user_id: int, user_role: str, user_name: str, query_
             "row_count": 0
         }
 
+    # 12b. Conceptual / General Knowledge Questions (run before fuzzy DB word match so "What is database normalization?" explains the concept)
+    conceptual_prefixes = ("what is ", "what are ", "explain ", "define ", "who was ", "how does ", "why is ", "difference between ", "tell me about ")
+    campus_nouns = ("student", "roll", "teacher", "faculty", "course", "subject", "college", "campus", "fee", "attendance", "gpa", "cgpa", "library", "book", "inventory")
+    if ql.startswith(conceptual_prefixes) and not any(cn in ql for cn in campus_nouns):
+        live_ans = _fetch_live_knowledge(q)
+        if live_ans:
+            return {"success": True, "answer": live_ans, "rows": [], "row_count": 0}
+
     # 13. Dynamic Entity Search (Check if user mentioned a specific student name, roll number, or course)
     if user_role != "Student":
         words = [w for w in re.findall(r'[a-zA-Z0-9\-_]{3,}', q) if w.lower() not in {"who", "what", "where", "when", "show", "find", "tell", "about", "give", "list", "the", "are", "is", "student", "students", "info", "details", "data"}]
