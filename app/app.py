@@ -188,14 +188,18 @@ def require_authentication_and_security_shield():
 
     user_role = session.get("user_role", "Admin")
 
-    # Role 1: Student (Access restricted strictly to Student Desk & Docs)
-    student_allowed = ['student_desk', 'logout', 'student_id_card', 'fee_challan', 'roll_number_slip', 'api_student_ai', 'static']
+    # Role 1: Student (Access restricted strictly to Student Desk, Docs & AI Assistant)
+    student_allowed = [
+        'student_desk', 'logout', 'student_id_card', 'fee_challan',
+        'roll_number_slip', 'ai_assistant', 'api_ai_query', 'api_student_ai',
+        'api_poll_notifications', 'static'
+    ]
     if user_role == "Student" and request.endpoint not in student_allowed:
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "error": "Access Denied: Student account does not have permission to execute this administrative operation."}), 403
         return redirect(url_for("student_desk", roll_number=session.get("username", "")))
 
-    # Role 2: Teacher (Access restricted strictly to Academics, Attendance, and Student Progress)
+    # Role 2: Teacher (Access restricted strictly to Academics, Attendance, AI Assistant, and Student Progress)
     teacher_blocked = [
         'dashboard', 'admissions', 'campus_live_monitor',
         'finance', 'settings', 'security_audit', 'inventory',
@@ -209,8 +213,12 @@ def require_authentication_and_security_shield():
         flash("Faculty Desk: You have been routed to your designated Academic & Teaching Portal.", "info")
         return redirect(url_for("academics"))
 
-    # Role 3: Parent (Restricted to child portal & documents)
-    parent_allowed = ['student_desk', 'logout', 'student_id_card', 'fee_challan', 'roll_number_slip', 'static']
+    # Role 3: Parent (Restricted to child portal, docs & AI Assistant)
+    parent_allowed = [
+        'student_desk', 'logout', 'student_id_card', 'fee_challan',
+        'roll_number_slip', 'ai_assistant', 'api_ai_query', 'api_student_ai',
+        'api_poll_notifications', 'static'
+    ]
     if user_role == "Parent" and request.endpoint not in parent_allowed:
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "error": "Access Denied: Parent account only has permission to view child academic progress & challans."}), 403
@@ -456,9 +464,10 @@ def api_student_ai():
     data = request.get_json() or {}
     user_role = session.get("user_role", "Student")
 
-    # Strict Identity Enforcement: If student is logged in, force their own student_id from session!
+    # Strict Identity Enforcement: If student is logged in, resolve their actual student_id!
     if user_role == "Student":
-        student_id = session.get("user_id")
+        real_st = db.get_student_portal_data(session.get("username", ""))
+        student_id = real_st.get("student", {}).get("student_id") if real_st else session.get("user_id")
     else:
         student_id = data.get("student_id") or session.get("user_id")
 
@@ -1051,55 +1060,117 @@ def api_collect_fee():
 def api_ai_query():
     data = request.get_json() or {}
     user_id = session.get("user_id", int(data.get("user_id", 1)))
-    user_role = session.get("user_role", data.get("user_role", "Admin"))
-    query_text = data.get("query_text", "")
-    query_lower = query_text.lower().strip()
-    sql = ""
+    user_role = session.get("user_role", "Admin")
+    user_name = session.get("user_name", "User")
+    query_text = (data.get("query_text") or data.get("query") or "").strip()
+    query_lower = query_text.lower()
+
+    if not query_text:
+        return jsonify({"success": False, "error": "Please enter a question for the AI Assistant."})
+
+    # Resolve actual student_id when logged in as Student
+    effective_student_id = user_id
+    if user_role == "Student":
+        real_st = db.get_student_portal_data(session.get("username", ""))
+        if real_st and real_st.get("student"):
+            effective_student_id = real_st["student"].get("student_id", user_id)
 
     # Strict Privacy Guardrail: Block student snooping on teacher attendance or staff records
     if user_role == "Student":
         faculty_privacy_keywords = [
-            "teacher", "faculty", "salary", "payroll", "absent", "present",
-            "attendance of teacher", "kon aya", "kon nahi aya", "staff", "user_account", "password"
+            "teacher", "faculty", "salary", "payroll", "attendance of teacher",
+            "kon aya", "kon nahi aya", "staff", "user_account", "password"
         ]
         if any(kw in query_lower for kw in faculty_privacy_keywords):
             return jsonify({
                 "success": False,
-                "error": "🔒 Institutional Privacy Policy: Daily faculty presence, teacher attendance records, and staff information are confidential. Students are restricted to course syllabus, study topics, and personal academic records.",
+                "answer": "Faculty attendance, staff records, and confidential institutional data are restricted. I can help you with your own attendance, fee challans, grades, courses, or exam schedule.",
+                "error": "Faculty attendance, staff records, and confidential institutional data are restricted.",
                 "status": "REJECTED_PRIVACY"
             })
 
-    upper_query = query_text.strip().upper()
+    # Conversational greetings & help
+    greetings = ["hello", "hi", "hey", "salam", "assalam", "aoa", "kya haal", "how are you", "help", "who are you"]
+    if any(query_lower == g or query_lower.startswith(g + " ") for g in greetings):
+        if user_role == "Student":
+            answer = f"Hello {user_name}! Ask me about your attendance, fee balance, GPA/transcript, enrolled courses, or exam eligibility."
+        elif user_role == "Teacher":
+            answer = f"Hello {user_name}! Ask me about student attendance shortages, course transcripts, enrolled students, or academic schedules."
+        else:
+            answer = f"Hello {user_name}! I am the AcademiaPro AI Assistant. Ask me about students, fee defaulters, attendance shortages, library books, inventory stock, or campus overview."
+        return jsonify({"success": True, "answer": answer, "rows": [], "row_count": 0})
+
+    sql = ""
+    topic_label = "Results"
+    upper_query = query_text.upper()
     direct_sql_keywords = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'DROP', 'ALTER', 'TRUNCATE']
     if any(upper_query.startswith(kw) for kw in direct_sql_keywords):
-        sql = query_text.strip()
+        sql = query_text
     elif any(tk in query_lower for tk in ["suspicious", "suspecious", "activity", "threat", "attack", "hacker", "blocked ip", "banned ip", "security status", "kya koi attack", "kya koi suspicious", "koi masla", "koi block", "security report", "audit report", "rate limit", "security audit"]):
+        if user_role not in ["Admin", "Administrator"]:
+            return jsonify({"success": False, "answer": "Security audit logs are only accessible to Institutional Administrators.", "error": "Restricted to Administrators.", "status": "REJECTED_PRIVACY"})
         sql = "-- THREAT_SHIELD_SECURITY_AUDIT"
-    elif "fee" in query_lower or "invoice" in query_lower or "due" in query_lower or "balance" in query_lower:
+    elif any(k in query_lower for k in ["fee", "invoice", "due", "balance", "challan", "defaulter", "pais"]):
+        topic_label = "Fee & Invoices"
         if user_role == "Student":
-            sql = f"SELECT invoice_number, total_amount, paid_amount, balance_due, status FROM student_invoice WHERE student_id = {user_id};"
+            sql = f"SELECT invoice_number, total_amount, paid_amount, balance_due, status FROM student_invoice WHERE student_id = {effective_student_id};"
         else:
-            sql = "SELECT * FROM v_defaulters;"
-    elif "transcript" in query_lower or "grade" in query_lower or "gpa" in query_lower or "result" in query_lower:
+            sql = "SELECT * FROM v_defaulters LIMIT 20;"
+    elif any(k in query_lower for k in ["transcript", "grade", "gpa", "cgpa", "result", "marks", "number"]):
+        topic_label = "Academic Transcript"
         if user_role == "Student":
-            sql = f"SELECT course_code, course_title, final_grade, gpa_points, quality_points FROM v_student_transcript WHERE student_id = {user_id};"
+            sql = f"SELECT course_code, course_title, final_grade, gpa_points, quality_points FROM v_student_transcript WHERE student_id = {effective_student_id};"
         else:
-            sql = "SELECT roll_number, student_name, course_code, course_title, final_grade, gpa_points FROM v_student_transcript LIMIT 25;"
-    elif "attendance" in query_lower or "shortage" in query_lower or "debarred" in query_lower:
+            sql = "SELECT roll_number, student_name, course_code, course_title, final_grade, gpa_points FROM v_student_transcript LIMIT 20;"
+    elif any(k in query_lower for k in ["attendance", "shortage", "debarred", "present", "absent", "hazri"]):
+        topic_label = "Attendance Summary"
         if user_role == "Student":
-            sql = f"SELECT course_code, course_title, total_lectures_held, attended_lectures, attendance_percentage, examination_eligibility FROM v_attendance_shortage WHERE student_id = {user_id};"
+            sql = f"SELECT course_code, course_title, total_lectures_held, attended_lectures, attendance_percentage, examination_eligibility FROM v_attendance_shortage WHERE student_id = {effective_student_id};"
         else:
-            sql = "SELECT * FROM v_attendance_shortage WHERE examination_eligibility = 'DEBARRED_FROM_FINAL_EXAM';"
-    elif "book" in query_lower or "overdue" in query_lower or "library" in query_lower:
-        sql = "SELECT * FROM v_overdue_books;"
-    elif "stock" in query_lower or "inventory" in query_lower or "reorder" in query_lower:
-        sql = "SELECT * FROM v_low_stock;"
-    elif "student" in query_lower or "enrollment" in query_lower:
-        sql = "SELECT student_id, roll_number, first_name, last_name, email, current_semester_num, status FROM student LIMIT 15;"
+            sql = "SELECT roll_number, student_name, course_code, attendance_percentage, examination_eligibility FROM v_attendance_shortage LIMIT 20;"
+    elif any(k in query_lower for k in ["book", "overdue", "library", "kitab"]):
+        topic_label = "Library Circulation"
+        sql = "SELECT * FROM v_overdue_books LIMIT 20;"
+    elif any(k in query_lower for k in ["stock", "inventory", "reorder", "lab", "asset"]):
+        if user_role == "Student":
+            return jsonify({"success": True, "answer": "Lab and inventory stock management is handled by campus administration.", "rows": [], "row_count": 0})
+        topic_label = "Inventory Status"
+        sql = "SELECT * FROM v_low_stock LIMIT 20;"
+    elif any(k in query_lower for k in ["course", "subject", "syllabus", "program", "department"]):
+        topic_label = "Courses"
+        sql = "SELECT course_code, course_title, credit_hours FROM course LIMIT 20;"
+    elif any(k in query_lower for k in ["teacher", "faculty", "professor", "sir", "mam"]):
+        topic_label = "Faculty Directory"
+        sql = "SELECT full_name, designation, department FROM teacher LIMIT 20;"
+    elif any(k in query_lower for k in ["student", "enrollment", "total", "kitny", "how many", "count", "summary", "overview"]):
+        if user_role == "Student":
+            res = db.process_student_ai_inquiry(int(effective_student_id), query_text)
+            return jsonify({"success": True, "answer": res.get("answer", "Here is your academic overview."), "rows": [], "row_count": 0})
+        topic_label = "Students"
+        sql = "SELECT roll_number, first_name || ' ' || last_name AS student_name, current_semester_num AS semester, status FROM student LIMIT 20;"
     else:
-        sql = data.get("custom_sql", "SELECT * FROM v_student_transcript LIMIT 10;")
+        if user_role == "Student":
+            res = db.process_student_ai_inquiry(int(effective_student_id), query_text)
+            return jsonify({"success": True, "answer": res.get("answer", "I can help with your courses, attendance, fees, and grades."), "rows": [], "row_count": 0})
+        topic_label = "Campus Overview"
+        kpis = db.get_kpis()
+        answer = (
+            f"Here is the live campus snapshot: {kpis.get('active_students', 0)} active students, "
+            f"{kpis.get('total_staff', 0)} faculty & staff members, {kpis.get('attendance_rate', 0)}% overall attendance, "
+            f"and {kpis.get('fee_collected', 'PKR 0')} in realized fees. Ask about fees, attendance, grades, courses, or library."
+        )
+        return jsonify({"success": True, "answer": answer, "rows": [], "row_count": 0})
 
     execution_result = db.execute_safe_ai_query(user_id, user_role, query_text, sql)
+    if execution_result.get("success"):
+        cnt = execution_result.get("row_count", 0)
+        if not execution_result.get("answer"):
+            execution_result["answer"] = (
+                f"Found {cnt} record(s) for {topic_label}." if cnt > 0
+                else f"No matching records found for {topic_label} right now."
+            )
+    else:
+        execution_result["answer"] = execution_result.get("error", "Unable to process that request.")
     return jsonify(execution_result)
 
 @app.route("/api/execute-sql", methods=["POST"])

@@ -1,506 +1,412 @@
 {% extends "base.html" %}
 
-{% block title %}AI Relational Assistant & Security Gate - AcademiaPro{% endblock %}
-{% block page_title %}AI Relational Query Assistant & Role Security Gate{% endblock %}
-{% block page_subtitle %}Strictly sandboxed multi-tier natural language query synthesizer with institutional privacy firewalls{% endblock %}
+{% block title %}AI Assistant - AcademiaPro{% endblock %}
 
 {% block extra_css %}
 <style>
-    .ai-hero-card {
-        background: linear-gradient(135deg, #09152e 0%, #0d1b3e 100%);
-        border: 1px solid rgba(245, 158, 11, 0.35);
-        border-radius: 16px;
+    .ai-shell {
+        max-width: 860px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        height: calc(100vh - 135px);
+        min-height: 520px;
+    }
+
+    .ai-header {
+        padding: 8px 4px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .ai-title {
+        font-size: 20px;
+        font-weight: 700;
+        margin: 0;
+        color: var(--text-main);
+    }
+
+    .ai-subtitle {
+        font-size: 13px;
+        color: var(--text-muted);
+        margin: 2px 0 0;
+    }
+
+    .ai-chat-card {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: var(--bg-surface);
+        border-radius: 20px;
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+    }
+
+    .ai-messages {
+        flex: 1;
+        overflow-y: auto;
         padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .ai-msg {
+        display: flex;
+        gap: 12px;
+        max-width: 85%;
+        animation: maskRevealUp 0.35s ease forwards;
+    }
+
+    .ai-msg.user {
+        align-self: flex-end;
+        flex-direction: row-reverse;
+    }
+
+    .ai-avatar {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 14px;
+        background: var(--accent-soft);
+        color: var(--accent);
+    }
+
+    .ai-msg.user .ai-avatar {
+        background: var(--accent);
+        color: #ffffff;
+    }
+
+    .ai-bubble {
+        padding: 12px 16px;
+        border-radius: 16px;
+        font-size: 14px;
+        line-height: 1.55;
+        background: var(--bg-elevated);
+        color: var(--text-main);
+    }
+
+    .ai-msg.user .ai-bubble {
+        background: var(--accent);
+        color: #ffffff;
+    }
+
+    /* AI Shimmer Loading Animation */
+    .ai-shimmer-wrap {
+        display: flex;
+        gap: 12px;
+        max-width: 75%;
+        align-items: flex-start;
+    }
+
+    .ai-shimmer-box {
+        flex: 1;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--bg-elevated);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 220px;
+    }
+
+    .shimmer-line {
+        height: 10px;
+        border-radius: 6px;
+        background: var(--shimmer-base);
         position: relative;
         overflow: hidden;
     }
-    .ai-hero-card::before {
+
+    .shimmer-line::after {
         content: "";
         position: absolute;
-        top: -50px;
-        right: -50px;
-        width: 180px;
-        height: 180px;
-        background: radial-gradient(circle, rgba(245, 158, 11, 0.15) 0%, transparent 70%);
-        pointer-events: none;
+        inset: 0;
+        transform: translateX(-100%);
+        background: var(--shimmer-highlight);
+        animation: aiShimmerSweep 1.25s infinite ease-in-out;
     }
-    .role-badge-pill {
+
+    .shimmer-line.w-85 { width: 85%; }
+    .shimmer-line.w-65 { width: 65%; }
+    .shimmer-line.w-45 { width: 45%; }
+
+    @keyframes aiShimmerSweep {
+        100% { transform: translateX(100%); }
+    }
+
+    .ai-starters {
+        padding: 0 24px 14px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .ai-starter-btn {
+        background: var(--bg-elevated);
+        color: var(--text-muted);
+        border: none;
+        border-radius: 10px;
+        padding: 7px 12px;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.2s ease, background 0.2s ease;
+    }
+
+    .ai-starter-btn:hover {
+        color: var(--text-main);
+        background: var(--accent-soft);
+        transform: scale(1.04);
+    }
+
+    .ai-input-bar {
+        padding: 14px 18px;
+        background: var(--bg-elevated);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ai-input-field {
+        flex: 1;
+        border: none;
+        background: transparent;
+        color: var(--text-main);
+        font-size: 14px;
+        outline: none;
+        padding: 6px 4px;
+    }
+
+    .ai-input-field::placeholder {
+        color: var(--text-muted);
+    }
+
+    .ai-send-btn {
+        background: var(--accent);
+        color: #ffffff;
+        border: none;
+        border-radius: 12px;
+        padding: 9px 18px;
+        font-size: 13.5px;
+        font-weight: 600;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 6px 14px;
-        border-radius: 9999px;
-        font-size: 11.5px;
-        font-weight: 700;
-        letter-spacing: 0.5px;
-    }
-    .role-admin-pill {
-        background: rgba(245, 158, 11, 0.15);
-        border: 1px solid rgba(245, 158, 11, 0.4);
-        color: #fbbf24;
-    }
-    .role-teacher-pill {
-        background: rgba(59, 130, 246, 0.15);
-        border: 1px solid rgba(59, 130, 246, 0.4);
-        color: #93c5fd;
-    }
-    .role-student-pill {
-        background: rgba(16, 185, 129, 0.15);
-        border: 1px solid rgba(16, 185, 129, 0.4);
-        color: #6ee7b7;
-    }
-    .policy-rule-card {
-        background: #060d1f;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 16px;
-        transition: all 0.25s ease;
-    }
-    .policy-rule-card:hover {
-        border-color: rgba(245, 158, 11, 0.4);
-        transform: translateY(-2px);
-    }
-    .preset-pill-btn {
-        background: #060d1f;
-        border: 1px solid rgba(245, 158, 11, 0.3);
-        color: #cbd5e1;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 6px 14px;
-        border-radius: 9999px;
-        transition: all 0.2s ease;
+        gap: 7px;
         cursor: pointer;
     }
-    .preset-pill-btn:hover {
-        background: rgba(245, 158, 11, 0.18);
-        border-color: #f59e0b;
-        color: #ffffff;
-    }
-    .code-terminal {
-        background: #040916;
-        border: 1px solid rgba(245, 158, 11, 0.25);
+
+    .ai-table-wrap {
+        margin-top: 10px;
         border-radius: 10px;
-        color: #fbbf24;
-        font-family: 'Fira Code', Consolas, monospace;
+        overflow: auto;
+        max-height: 220px;
+        background: var(--bg-surface);
+    }
+
+    .ai-table-wrap table {
         font-size: 12.5px;
-        padding: 12px 16px;
-        line-height: 1.6;
+        margin-bottom: 0;
+    }
+
+    @media (max-width: 768px) {
+        .ai-shell {
+            height: calc(100vh - 115px);
+        }
+        .ai-messages {
+            padding: 14px;
+        }
+        .ai-msg {
+            max-width: 94%;
+        }
+        .ai-starters {
+            padding: 0 14px 10px;
+        }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid p-0">
-
-    <!-- TOP HERO BANNER: AI ARCHITECTURE & PRIVACY SHIELD -->
-    <div class="ai-hero-card mb-4 shadow-lg">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="badge" style="background: var(--gold-gradient); color: #fff; font-size: 11px;">
-                        <i class="fa-solid fa-brain me-1"></i> Dual-Engine Relational AI
-                    </span>
-                    <span class="badge border" style="background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4) !important; color: #34d399; font-size: 11px;">
-                        <i class="fa-solid fa-shield-halved me-1"></i> Strict RBAC Sandbox Enforced
-                    </span>
-                    <span class="badge border" style="background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1) !important; color: #cbd5e1; font-size: 11px;">
-                        <i class="fa-solid fa-server me-1"></i> 100% Offline (Zero API Cost)
-                    </span>
-                </div>
-                <h4 class="fw-bold text-white mb-1">AcademiaPro Relational Intelligence Desk</h4>
-                <p class="text-white-50 small mb-0" style="max-width: 780px;">
-                    This sandboxed AI engine converts natural language inquiries into secure analytical SQL queries against the 25 normalized database tables. Each role (Admin, Teacher, Student, Parent) operates within strictly enforced firewall boundaries.
-                </p>
-            </div>
-            <div>
-                <button class="btn btn-outline-gold btn-sm px-3 py-2 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#rbacMatrixCollapse" aria-expanded="true">
-                    <i class="fa-solid fa-eye me-1"></i> View Role Permission Matrix
-                </button>
-            </div>
+<div class="ai-shell">
+    <div class="ai-header">
+        <div>
+            <h4 class="ai-title">AcademiaPro AI</h4>
+            <p class="ai-subtitle">Ask anything about your campus, classes, attendance, or fees</p>
         </div>
+        <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="clearAiChat">
+            <i class="fa-solid fa-rotate-right me-1"></i> New Chat
+        </button>
     </div>
 
-    <!-- COLLAPSIBLE: ROLE RESTRICTION & ACCESS MATRIX -->
-    <div class="collapse show mb-4" id="rbacMatrixCollapse">
-        <div class="card border-0 p-4" style="background: #09152e; border: 1px solid rgba(245, 158, 11, 0.25) !important; border-radius: 16px;">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h6 class="fw-bold mb-0 text-white">
-                    <i class="fa-solid fa-scale-balanced text-warning me-2"></i>Official Institutional RBAC Security &amp; Privacy Policy Matrix
-                </h6>
-                <small class="text-white-50">Enforced by backend `database_engine.py`</small>
-            </div>
-
-            <div class="row g-3">
-                
-                <!-- 1. Administrator -->
-                <div class="col-md-6 col-xl-3">
-                    <div class="policy-rule-card h-100" style="border-top: 3px solid #f59e0b;">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div class="fw-bold text-warning small text-uppercase">Administrator</div>
-                            <i class="fa-solid fa-crown text-warning"></i>
-                        </div>
-                        <div class="small text-white fw-bold mb-1">Master Cross-Departmental Query</div>
-                        <p class="small text-white-50 mb-2" style="font-size: 11.5px; line-height: 1.5;">
-                            Can query all 25 tables: fee cashflow, inventory stock, student profiles, faculty records, audit logs.
-                        </p>
-                        <div class="border-top border-secondary pt-2">
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle small" style="font-size: 10px;">
-                                <i class="fa-solid fa-ban me-1"></i> No Mutation (SELECT Only)
-                            </span>
-                        </div>
-                    </div>
+    <div class="ai-chat-card">
+        <div class="ai-messages" id="aiChatStream">
+            <div class="ai-msg assistant">
+                <div class="ai-avatar"><i class="fa-solid fa-sparkles"></i></div>
+                <div class="ai-bubble">
+                    Hello {{ logged_user }}, how can I help you today?
                 </div>
-
-                <!-- 2. Teacher / Faculty -->
-                <div class="col-md-6 col-xl-3">
-                    <div class="policy-rule-card h-100" style="border-top: 3px solid #3b82f6;">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div class="fw-bold text-info small text-uppercase">Teacher / Faculty</div>
-                            <i class="fa-solid fa-chalkboard-user text-info"></i>
-                        </div>
-                        <div class="small text-white fw-bold mb-1">Academic &amp; Student Growth Tracker</div>
-                        <p class="small text-white-50 mb-2" style="font-size: 11.5px; line-height: 1.5;">
-                            Can query enrolled students, grading percentiles (A+, B, Needs Guidance), attendance shortage (&lt;75%), and syllabus.
-                        </p>
-                        <div class="border-top border-secondary pt-2">
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle small" style="font-size: 10px;">
-                                <i class="fa-solid fa-ban me-1"></i> Blocked: Financial Ledgers &amp; Audits
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 3. Student -->
-                <div class="col-md-6 col-xl-3">
-                    <div class="policy-rule-card h-100" style="border-top: 3px solid #10b981;">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div class="fw-bold text-success small text-uppercase">Student (Sandboxed)</div>
-                            <i class="fa-solid fa-user-graduate text-success"></i>
-                        </div>
-                        <div class="small text-white fw-bold mb-1">Personal Academic Partner</div>
-                        <p class="small text-white-50 mb-2" style="font-size: 11.5px; line-height: 1.5;">
-                            Can query own GPA transcript, enrolled subjects, fee voucher balance, exam eligibility slips, study guidance.
-                        </p>
-                        <div class="border-top border-secondary pt-2">
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle small" style="font-size: 10px;">
-                                <i class="fa-solid fa-lock me-1"></i> Privacy Shield: Faculty Presence Blocked
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. Parent / Public -->
-                <div class="col-md-6 col-xl-3">
-                    <div class="policy-rule-card h-100" style="border-top: 3px solid #8b5cf6;">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <div class="fw-bold text-purple small text-uppercase" style="color: #c084fc;">Parent / Public Desk</div>
-                            <i class="fa-solid fa-users text-secondary"></i>
-                        </div>
-                        <div class="small text-white fw-bold mb-1">Public Offerings &amp; Verification</div>
-                        <p class="small text-white-50 mb-2" style="font-size: 11.5px; line-height: 1.5;">
-                            Can verify student attendance percentage and exam clearance by roll number, browse degree programs and fee tariffs.
-                        </p>
-                        <div class="border-top border-secondary pt-2">
-                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle small" style="font-size: 10px;">
-                                <i class="fa-solid fa-ban me-1"></i> Zero Internal DB Schema Access
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
             </div>
         </div>
+
+        <div class="ai-starters" id="aiStarters">
+            {% if logged_role == 'Student' or logged_role == 'Parent' %}
+            <button type="button" class="ai-starter-btn" data-q="What is my attendance status?">My attendance</button>
+            <button type="button" class="ai-starter-btn" data-q="Show my fee invoices and balance">Fee status</button>
+            <button type="button" class="ai-starter-btn" data-q="Show my GPA and grades">My grades</button>
+            <button type="button" class="ai-starter-btn" data-q="List available courses">Courses</button>
+            {% elif logged_role == 'Teacher' %}
+            <button type="button" class="ai-starter-btn" data-q="Show attendance shortage list">Attendance shortage</button>
+            <button type="button" class="ai-starter-btn" data-q="Show student grades">Student grades</button>
+            <button type="button" class="ai-starter-btn" data-q="List all courses">Courses</button>
+            {% else %}
+            <button type="button" class="ai-starter-btn" data-q="Give me a campus overview">Campus overview</button>
+            <button type="button" class="ai-starter-btn" data-q="Show fee defaulters">Fee defaulters</button>
+            <button type="button" class="ai-starter-btn" data-q="Show attendance shortage">Attendance shortage</button>
+            <button type="button" class="ai-starter-btn" data-q="Show overdue library books">Overdue books</button>
+            {% endif %}
+        </div>
+
+        <form class="ai-input-bar" id="aiChatForm">
+            <input type="text" class="ai-input-field" id="queryInput" placeholder="Ask AcademiaPro AI..." autocomplete="off">
+            <button type="submit" class="ai-send-btn btn-jelly" id="submitBtn">
+                <span>Ask</span>
+                <i class="fa-solid fa-arrow-up"></i>
+            </button>
+        </form>
     </div>
-
-    <!-- MAIN TWO-COLUMN WORKSPACE: CONSOLE + AUDIT LOG -->
-    <div class="row g-4">
-        
-        <!-- LEFT COLUMN: INTERACTIVE CONSOLE -->
-        <div class="col-lg-7">
-            <div class="card border-0 shadow-sm rounded-4 p-4" style="background: #0a1530; border: 1px solid rgba(255, 255, 255, 0.08) !important;">
-                
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="mb-0 fw-bold text-white">
-                        <i class="fa-solid fa-terminal text-warning me-2"></i>Natural Language AI Relational Query Console
-                    </h6>
-                    <span class="badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4);">
-                        <i class="fa-solid fa-lock me-1"></i> Read-Only SELECT Sandbox
-                    </span>
-                </div>
-
-                <!-- Persona Switcher -->
-                <div class="row g-3 mb-3 p-3 rounded-3" style="background: #060d1f; border: 1px solid rgba(255,255,255,0.06);">
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold text-white-50 mb-1">Active User Persona / Identity</label>
-                        <select class="form-select form-select-sm" id="userSelect">
-                            <option value="10" data-role="Student">Ali Khan (Student &bull; BSCS-22-01)</option>
-                            <option value="11" data-role="Student">Bilal Ahmed (Student &bull; BSCS-22-02)</option>
-                            <option value="2" data-role="Teacher">Dr. Tariq Mahmood (Faculty &bull; CS Dept)</option>
-                            <option value="1" data-role="Admin" selected>Engr. Shahbaz Ahmed (Chief Administrator)</option>
-                        </select>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-bold text-white-50 mb-1">Enforced Role Sandbox</label>
-                        <div class="d-flex align-items-center gap-2">
-                            <input type="text" class="form-control form-control-sm font-monospace fw-bold" id="roleDisplay" value="Admin" readonly style="color: #f59e0b; background: #09152e !important;">
-                            <span class="badge border" id="roleBadgeInfo" style="background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24;">Master</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Quick Inquiry Preset Buttons -->
-                <label class="form-label small fw-bold text-white-50 mb-2">
-                    <i class="fa-solid fa-wand-magic-sparkles text-warning me-1"></i> Quick Inquiry Presets (Click to Test)
-                </label>
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                    <button class="preset-pill-btn preset-btn text-warning fw-bold" style="border-color: rgba(245, 158, 11, 0.5);" data-query="kya koi suspicious activity ya attack hua hai? Check threats">
-                        🛡️ Check Suspicious Activity
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="What is my current semester fee status and balance?">
-                        💰 Fee Status
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="Show my official transcript grades and GPA.">
-                        🎓 My Transcript
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="Check my attendance and examination eligibility.">
-                        📋 75% Attendance Check
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="Explain what are the restrictions and permissions for Admin, Teachers, and Students?">
-                        🛡️ Role Policy Matrix
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="List all overdue books across the library.">
-                        📚 Overdue Books
-                    </button>
-                    <button class="preset-pill-btn preset-btn" data-query="Show me all low stock inventory items below reorder level.">
-                        📦 Low Stock Items
-                    </button>
-                    <button class="preset-pill-btn preset-btn text-info" data-query="Aj kon kon sa teacher aya hai aur kon absent hai?">
-                        🔒 Test Faculty Privacy Firewall
-                    </button>
-                    <button class="preset-pill-btn preset-btn text-danger" style="border-color: rgba(244, 63, 94, 0.4);" data-query="DELETE FROM student WHERE student_id = 1;">
-                        ⚠️ Malicious Attack Test (DELETE)
-                    </button>
-                </div>
-
-                <!-- Query Textarea -->
-                <div class="mb-3">
-                    <label class="form-label small fw-bold text-white-50 mb-1">Inquiry Prompt (English or Urdu)</label>
-                    <textarea class="form-control" id="queryInput" rows="3" placeholder="e.g. Meri attendance kitni hai? Or ask about fee dues, course syllabus, or test security..."></textarea>
-                </div>
-
-                <div class="d-flex justify-content-between align-items-center">
-                    <small class="text-white-50">
-                        <i class="fa-solid fa-shield-halved text-success me-1"></i> Strict non-SELECT mutation prevention active
-                    </small>
-                    <button class="btn btn-gold px-4 py-2 fw-bold" id="submitBtn">
-                        <i class="fa-solid fa-paper-plane me-1"></i> Synthesize &amp; Query
-                    </button>
-                </div>
-
-                <hr class="border-secondary my-4">
-
-                <!-- Dynamic Output Container -->
-                <div id="resultContainer" style="display: none;">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h6 class="fw-bold mb-0 text-white">Execution Result &amp; Audit Footprint</h6>
-                        <span id="statusBadge" class="badge bg-success">SUCCESS</span>
-                    </div>
-
-                    <div class="mb-3">
-                        <small class="text-white-50 d-block fw-semibold mb-1">Generated Read-Only SQL Query:</small>
-                        <div class="code-terminal" id="generatedSqlDisplay">SELECT * FROM ...</div>
-                    </div>
-
-                    <div id="queryOutputTable" class="table-responsive rounded-3 border border-secondary" style="max-height: 280px; overflow-y: auto;">
-                        <!-- Dynamic Result Table injected by JS -->
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- RIGHT COLUMN: AUDIT LOG -->
-        <div class="col-lg-5">
-            <div class="card border-0 shadow-sm rounded-4 p-4 h-100" style="background: #0a1530; border: 1px solid rgba(255, 255, 255, 0.08) !important;">
-                
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h6 class="mb-0 fw-bold text-white">
-                        <i class="fa-solid fa-list-check text-warning me-2"></i>Live AI Audit Log (ai.message)
-                    </h6>
-                    <span class="badge border" style="background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.1) !important; color: #cbd5e1; font-size: 10.5px;">
-                        {{ messages|length }} Entries
-                    </span>
-                </div>
-
-                <p class="text-white-50 small mb-3">
-                    Every inquiry, synthesized SQL statement, and security block is permanently recorded in the normalized relational `message` table.
-                </p>
-
-                <div class="table-responsive border border-secondary rounded-3" style="max-height: 540px; overflow-y: auto;">
-                    <table class="table table-hover align-middle mb-0" id="aiLogTable">
-                        <thead class="table-light">
-                            <tr>
-                                <th>User</th>
-                                <th>Role</th>
-                                <th>Status</th>
-                                <th>Query / Footprint</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for m in messages %}
-                            <tr>
-                                <td>
-                                    <div class="fw-bold text-white small">{{ m.full_name }}</div>
-                                </td>
-                                <td>
-                                    <span class="badge" style="background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.12); font-size: 10px;">
-                                        {{ m.user_role }}
-                                    </span>
-                                </td>
-                                <td>
-                                    {% if m.execution_status == 'SUCCESS' %}
-                                    <span class="badge bg-success" style="font-size: 9.5px;">SUCCESS</span>
-                                    {% elif m.execution_status == 'REJECTED_PRIVACY' %}
-                                    <span class="badge bg-warning text-dark" style="font-size: 9.5px;">PRIVACY_BLOCK</span>
-                                    {% elif m.execution_status == 'REJECTED_SECURITY' %}
-                                    <span class="badge bg-danger" style="font-size: 9.5px;">SECURITY_BLOCK</span>
-                                    {% else %}
-                                    <span class="badge bg-secondary" style="font-size: 9.5px;">{{ m.execution_status }}</span>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div class="small fw-semibold text-white text-truncate" style="max-width: 170px;" title="{{ m.user_query }}">{{ m.user_query }}</div>
-                                    <small class="text-white-50 d-block text-truncate" style="font-size: 10.5px; max-width: 170px;" title="{{ m.response_summary }}">{{ m.response_summary }}</small>
-                                </td>
-                            </tr>
-                            {% else %}
-                            <tr>
-                                <td colspan="4" class="text-center text-white-50 py-4">No AI transactions recorded yet.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-        </div>
-
-    </div>
-
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-    const userSelect = document.getElementById("userSelect");
-    const roleDisplay = document.getElementById("roleDisplay");
-    const roleBadgeInfo = document.getElementById("roleBadgeInfo");
+    const chatStream = document.getElementById("aiChatStream");
+    const chatForm = document.getElementById("aiChatForm");
     const queryInput = document.getElementById("queryInput");
     const submitBtn = document.getElementById("submitBtn");
-    const resultContainer = document.getElementById("resultContainer");
-    const statusBadge = document.getElementById("statusBadge");
-    const generatedSqlDisplay = document.getElementById("generatedSqlDisplay");
-    const queryOutputTable = document.getElementById("queryOutputTable");
+    const clearBtn = document.getElementById("clearAiChat");
 
-    // Persona switch updates role badge
-    userSelect.addEventListener("change", function() {
-        const selectedOpt = userSelect.options[userSelect.selectedIndex];
-        const role = selectedOpt.getAttribute("data-role");
-        roleDisplay.value = role;
-        if (role === "Admin") {
-            roleBadgeInfo.innerText = "Master Authority";
-            roleBadgeInfo.style.color = "#fbbf24";
-            roleBadgeInfo.style.borderColor = "rgba(245, 158, 11, 0.4)";
-        } else if (role === "Teacher") {
-            roleBadgeInfo.innerText = "Faculty Tutor";
-            roleBadgeInfo.style.color = "#93c5fd";
-            roleBadgeInfo.style.borderColor = "rgba(59, 130, 246, 0.4)";
-        } else {
-            roleBadgeInfo.innerText = "Sandboxed Student";
-            roleBadgeInfo.style.color = "#6ee7b7";
-            roleBadgeInfo.style.borderColor = "rgba(16, 185, 129, 0.4)";
-        }
-    });
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;");
+    }
 
-    // Preset button clicks
-    document.querySelectorAll(".preset-btn").forEach(btn => {
-        btn.addEventListener("click", function() {
-            queryInput.value = this.getAttribute("data-query");
-            // If testing faculty privacy, automatically switch persona to Student for accurate simulation!
-            if (this.innerText.includes("Privacy Firewall")) {
-                userSelect.value = "10";
-                userSelect.dispatchEvent(new Event("change"));
-            }
-        });
-    });
+    function appendMessage(role, text, rows) {
+        const msg = document.createElement("div");
+        msg.className = "ai-msg " + role;
 
-    // Query Submission Handler
-    submitBtn.addEventListener("click", async function() {
-        const queryText = queryInput.value.trim();
-        if (!queryText) {
-            alert("Please type an inquiry or select a preset prompt.");
-            return;
+        const icon = role === "user" ? "fa-user" : "fa-sparkles";
+        let contentHtml = `<div>${escapeHtml(text)}</div>`;
+
+        if (rows && rows.length > 0) {
+            const cols = Object.keys(rows[0]);
+            contentHtml += `<div class="ai-table-wrap table-responsive"><table class="table table-sm table-hover mb-0"><thead><tr>`;
+            cols.forEach(c => {
+                contentHtml += `<th>${escapeHtml(c.replace(/_/g, " "))}</th>`;
+            });
+            contentHtml += `</tr></thead><tbody>`;
+            rows.forEach(r => {
+                contentHtml += `<tr>`;
+                cols.forEach(c => {
+                    const v = r[c] !== null && r[c] !== undefined ? r[c] : "-";
+                    contentHtml += `<td>${escapeHtml(v)}</td>`;
+                });
+                contentHtml += `</tr>`;
+            });
+            contentHtml += `</tbody></table></div>`;
         }
 
+        msg.innerHTML = `
+            <div class="ai-avatar"><i class="fa-solid ${icon}"></i></div>
+            <div class="ai-bubble">${contentHtml}</div>
+        `;
+        chatStream.appendChild(msg);
+        chatStream.scrollTop = chatStream.scrollHeight;
+    }
+
+    function showShimmerLoader() {
+        const loader = document.createElement("div");
+        loader.id = "aiShimmerLoader";
+        loader.className = "ai-shimmer-wrap";
+        loader.innerHTML = `
+            <div class="ai-avatar"><i class="fa-solid fa-sparkles"></i></div>
+            <div class="ai-shimmer-box">
+                <div class="shimmer-line w-85"></div>
+                <div class="shimmer-line w-65"></div>
+                <div class="shimmer-line w-45"></div>
+            </div>
+        `;
+        chatStream.appendChild(loader);
+        chatStream.scrollTop = chatStream.scrollHeight;
+    }
+
+    function removeShimmerLoader() {
+        const el = document.getElementById("aiShimmerLoader");
+        if (el) el.remove();
+    }
+
+    async function sendPrompt(text) {
+        const queryText = text.trim();
+        if (!queryText) return;
+
+        appendMessage("user", queryText, null);
+        queryInput.value = "";
         submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing...';
+        showShimmerLoader();
 
         try {
             const res = await fetch("/api/ai-query", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    user_id: userSelect.value,
-                    user_role: roleDisplay.value,
-                    query_text: queryText
-                })
+                body: JSON.stringify({ query_text: queryText })
             });
             const data = await res.json();
-
-            resultContainer.style.display = "block";
-            generatedSqlDisplay.innerText = data.sql || "-- [Execution Filter Applied]";
+            removeShimmerLoader();
 
             if (data.success) {
-                statusBadge.className = "badge bg-success";
-                statusBadge.innerText = data.is_policy ? "SUCCESS (POLICY VERIFIED)" : "SUCCESS (ALLOWED)";
-
-                if (data.rows && data.rows.length > 0) {
-                    const cols = Object.keys(data.rows[0]);
-                    let tableHtml = `<table class="table table-hover align-middle mb-0"><thead class="table-light"><tr>`;
-                    cols.forEach(c => tableHtml += `<th class="text-uppercase small">${c.replace('_', ' ')}</th>`);
-                    tableHtml += `</tr></thead><tbody>`;
-
-                    data.rows.forEach(r => {
-                        tableHtml += `<tr>`;
-                        cols.forEach(c => {
-                            const val = r[c] !== null ? r[c] : '-';
-                            tableHtml += `<td class="text-white small">${val}</td>`;
-                        });
-                        tableHtml += `</tr>`;
-                    });
-                    tableHtml += `</tbody></table>`;
-                    queryOutputTable.innerHTML = tableHtml;
-                } else {
-                    queryOutputTable.innerHTML = `<div class="p-3 text-white-50"><i class="fa-solid fa-circle-check text-success me-2"></i>${data.summary || 'Query executed successfully returning 0 rows.'}</div>`;
-                }
+                const reply = data.answer || data.summary || "Here are the results.";
+                appendMessage("assistant", reply, data.rows || []);
             } else {
-                statusBadge.className = "badge bg-danger";
-                statusBadge.innerText = data.status || "REJECTED";
-                queryOutputTable.innerHTML = `
-                    <div class="p-3" style="background: rgba(244, 63, 94, 0.12); border-left: 4px solid #f43f5e; color: #fda4af;">
-                        <div class="fw-bold mb-1"><i class="fa-solid fa-shield-halved me-1"></i> Security Protocol Triggered:</div>
-                        <div>${data.error}</div>
-                    </div>
-                `;
+                appendMessage("assistant", data.answer || data.error || "Unable to complete that request.", null);
             }
         } catch (err) {
-            alert("Error sending AI query: " + err);
+            removeShimmerLoader();
+            appendMessage("assistant", "Connection error while contacting AI Assistant.", null);
         } finally {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i> Synthesize &amp; Query';
+            queryInput.focus();
         }
+    }
+
+    chatForm.addEventListener("submit", function(e) {
+        e.preventDefault();
+        sendPrompt(queryInput.value);
     });
+
+    document.querySelectorAll(".ai-starter-btn").forEach(btn => {
+        btn.addEventListener("click", function() {
+            sendPrompt(this.getAttribute("data-q"));
+        });
+    });
+
+    if (clearBtn) {
+        clearBtn.addEventListener("click", function() {
+            chatStream.innerHTML = `
+                <div class="ai-msg assistant">
+                    <div class="ai-avatar"><i class="fa-solid fa-sparkles"></i></div>
+                    <div class="ai-bubble">Hello {{ logged_user }}, how can I help you today?</div>
+                </div>
+            `;
+        });
+    }
 });
 </script>
 {% endblock %}
