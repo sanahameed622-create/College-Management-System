@@ -139,8 +139,9 @@
             animation: maskRevealLogin 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @keyframes maskRevealLogin {
-            from { clip-path: inset(0 0 100% 0); opacity: 0.3; }
-            to { clip-path: inset(0 0 0 0); opacity: 1; }
+            0% { clip-path: inset(0 0 100% 0); opacity: 0.3; }
+            99% { clip-path: inset(0 0 0 0); opacity: 1; }
+            100% { clip-path: none; opacity: 1; }
         }
         .btn-gold-login, .btn-biometric-gold {
             transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease !important;

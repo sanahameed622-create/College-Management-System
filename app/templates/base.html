@@ -226,12 +226,16 @@
             justify-content: center;
             flex-direction: column;
             gap: 12px;
-            transition: opacity 0.35s ease, visibility 0.35s ease;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            animation: sandLoaderFallbackHide 0.35s ease 0.9s forwards;
         }
         #pageSandLoader.hidden {
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
+        }
+        @keyframes sandLoaderFallbackHide {
+            to { opacity: 0; visibility: hidden; pointer-events: none; }
         }
         .sand-timer-svg {
             width: 48px;
@@ -363,26 +367,20 @@
         .workspace-content {
             padding: 26px 30px;
             min-height: calc(100vh - 65px);
-            animation: maskRevealPage 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            animation: maskRevealPage 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         @keyframes maskRevealPage {
-            from { clip-path: inset(0 0 100% 0); opacity: 0.4; }
-            to { clip-path: inset(0 0 0 0); opacity: 1; }
+            0% { clip-path: inset(0 0 100% 0); opacity: 0.4; }
+            99% { clip-path: inset(0 0 0 0); opacity: 1; }
+            100% { clip-path: none; opacity: 1; }
         }
         @keyframes maskRevealUp {
-            from { clip-path: inset(100% 0 0 0); transform: translateY(10px); opacity: 0; }
-            to { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
+            0% { clip-path: inset(100% 0 0 0); transform: translateY(10px); opacity: 0.2; }
+            99% { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
+            100% { clip-path: none; transform: none; opacity: 1; }
         }
-        .mask-reveal-item {
-            clip-path: inset(0 0 100% 0);
-            opacity: 0;
-            transition: clip-path 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-            transform: translateY(14px);
-        }
-        .mask-reveal-item.mask-visible {
-            clip-path: inset(0 0 0 0);
-            opacity: 1;
-            transform: translateY(0);
+        .mask-reveal-animate {
+            animation: maskRevealUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
         /* Scrollbars */
@@ -1321,13 +1319,13 @@
         });
     }
 
-    // 1. Website Sand Timer Loader
-    window.addEventListener('DOMContentLoaded', function() {
+    // 1. Website Sand Timer Loader (Immediate + fallback hide)
+    function hideSandLoader() {
         const loader = document.getElementById('pageSandLoader');
-        if (loader) {
-            setTimeout(() => loader.classList.add('hidden'), 280);
-        }
-    });
+        if (loader) loader.classList.add('hidden');
+    }
+    setTimeout(hideSandLoader, 280);
+    window.addEventListener('load', hideSandLoader);
 
     // 2. Pull-Cord Lamp & Corner-to-Corner Water Ripple Theme Switcher
     const pullLampBtn = document.getElementById('pullLampBtn');
@@ -1361,24 +1359,23 @@
         });
     }
 
-    // 3. Scroll Mask Reveal Observer
-    document.addEventListener('DOMContentLoaded', function() {
+    // 3. Scroll Mask Reveal Observer (Safe: never leaves cards hidden)
+    if ('IntersectionObserver' in window) {
         const targets = document.querySelectorAll('.card, .card-kpi-navy, .card-navy-section, .reveal-mask');
-        if ('IntersectionObserver' in window) {
-            const io = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('mask-visible');
-                        io.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.08 });
-            targets.forEach(el => {
-                el.classList.add('mask-reveal-item');
-                io.observe(el);
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('mask-reveal-animate');
+                    io.unobserve(entry.target);
+                }
             });
-        }
-    });
+        }, { threshold: 0.02 });
+        targets.forEach(el => {
+            if (!el.closest('.modal, .offcanvas, .tab-pane:not(.active)')) {
+                io.observe(el);
+            }
+        });
+    }
 
     // 4. Shape Morph Download Buttons
     document.addEventListener('click', function(e) {
